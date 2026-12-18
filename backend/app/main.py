@@ -1,10 +1,14 @@
 from fastapi import FastAPI
 
+from .api import triage_router
+
 app = FastAPI(
     title="CareGuard AI",
     description="Emergency Triage and Dynamic Patient Monitoring System",
     version="1.0.0",
 )
+
+app.include_router(triage_router)
 
 
 @app.get("/", tags=["General"])
