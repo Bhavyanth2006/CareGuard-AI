@@ -55,17 +55,16 @@ export default function PatientDetails() {
       <div className="page-header">
         <div>
           <h2 className="page-title">
-            Patient Record: <span className="mono" style={{ fontSize: 20 }}>{patient.id}</span>
+            Patient Record — <span className="mono" style={{ fontSize: 18 }}>{patient.id}</span>
           </h2>
           <p className="page-subtitle">
-            {hasValue(patient.name) ? patient.name : 'Name NOT AVAILABLE'} · Arrived{' '}
-            {formatDateTime(patient.registeredAt)}
+            {hasValue(patient.name) ? patient.name : 'Name unavailable'}
           </p>
         </div>
 
         <div className="section-actions">
           <Link to={`/monitoring?patient=${patient.id}`} className="btn btn-primary">
-            Update Monitoring Readings
+            Update Vital Readings
           </Link>
           <Link to={`/monitoring-history?patient=${patient.id}`} className="btn btn-secondary">
             Monitoring History
@@ -77,69 +76,94 @@ export default function PatientDetails() {
       </div>
 
       <div className="content-sheet">
-        {/* Section 1: Patient Information */}
-        <section className="sheet-section" aria-labelledby="patient-info-heading">
-          <h3 id="patient-info-heading" className="section-heading" style={{ marginBottom: 12 }}>
-            Patient Information
+        {/* 1. Patient information */}
+        <section className="sheet-section" aria-labelledby="sec-patient-info">
+          <h3 id="sec-patient-info" className="section-heading" style={{ marginBottom: 10 }}>
+            1. Patient Information
           </h3>
+          <dl className="kv-list">
+            <dt>Patient ID</dt>
+            <dd className="mono">{patient.id}</dd>
 
+            <dt>Age</dt>
+            <dd>
+              {hasValue(patient.age) ? (
+                `${patient.age} years`
+              ) : (
+                <span className="text-missing">UNKNOWN</span>
+              )}
+            </dd>
+
+            <dt>Sex</dt>
+            <dd>
+              {hasValue(patient.sex) ? (
+                patient.sex
+              ) : (
+                <span className="text-missing">UNKNOWN</span>
+              )}
+            </dd>
+          </dl>
+        </section>
+
+        {/* 2. Chief complaint & 3. Medical history & 4. Arrival information */}
+        <section className="sheet-section" aria-labelledby="sec-complaint">
           <div className="detail-grid">
-            <dl className="kv-list">
-              <dt>Patient ID</dt>
-              <dd className="mono">{patient.id}</dd>
-
-              <dt>Age</dt>
-              <dd>
-                {hasValue(patient.age) ? (
-                  `${patient.age} years`
-                ) : (
-                  <span className="text-missing">UNKNOWN</span>
-                )}
-              </dd>
-
-              <dt>Sex</dt>
-              <dd>
-                {hasValue(patient.sex) ? (
-                  patient.sex
-                ) : (
-                  <span className="text-missing">UNKNOWN</span>
-                )}
-              </dd>
-            </dl>
-
-            <dl className="kv-list">
-              <dt>Chief Complaint</dt>
-              <dd>
+            <div>
+              <h3 id="sec-complaint" className="section-heading" style={{ marginBottom: 8 }}>
+                2. Chief Complaint
+              </h3>
+              <p style={{ fontSize: 13 }}>
                 {hasValue(patient.complaint) ? (
                   patient.complaint
                 ) : (
-                  <span className="text-missing">NOT AVAILABLE</span>
+                  <span className="text-missing">Unavailable</span>
                 )}
-              </dd>
+              </p>
 
-              <dt>Medical History</dt>
-              <dd>
+              <h3 className="section-heading" style={{ marginTop: 16, marginBottom: 8 }}>
+                3. Medical History
+              </h3>
+              <p style={{ fontSize: 13 }}>
                 {hasValue(patient.medicalHistory) ? (
                   patient.medicalHistory
                 ) : (
-                  <span className="text-missing">NOT AVAILABLE</span>
+                  <span className="text-missing">Unavailable</span>
                 )}
-              </dd>
+              </p>
+            </div>
 
-              <dt>Arrival Time</dt>
-              <dd className="tabular">{formatDateTime(patient.registeredAt)}</dd>
-            </dl>
+            <div>
+              <h3 className="section-heading" style={{ marginBottom: 8 }}>
+                4. Arrival Information
+              </h3>
+              <dl className="kv-list">
+                <dt>Arrival Time</dt>
+                <dd className="tabular">{formatDateTime(patient.registeredAt)}</dd>
+
+                <dt>Last Updated</dt>
+                <dd className="tabular">{formatDateTime(patient.lastUpdated)}</dd>
+
+                <dt>Observations</dt>
+                <dd>
+                  {hasValue(patient.observations) ? (
+                    patient.observations
+                  ) : (
+                    <span className="text-missing">Unavailable</span>
+                  )}
+                </dd>
+              </dl>
+            </div>
           </div>
         </section>
 
-        {/* Section 2: Vital Signs */}
-        <section className="sheet-section" aria-labelledby="vitals-heading">
+        {/* 5. Current vital readings */}
+        <section className="sheet-section" aria-labelledby="sec-vitals">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10, gap: 8, flexWrap: 'wrap' }}>
-            <h3 id="vitals-heading" className="section-heading">
-              Vital Signs
+            <h3 id="sec-vitals" className="section-heading">
+              5. Current Vital Readings
             </h3>
-            <span style={{ fontSize: 12, color: '#707B85' }}>
-              Last updated: {formatDateTime(patient.lastUpdated)}
+            <span style={{ fontSize: 12, color: '#697580' }}>
+              Recorded: {formatDateTime(patient.lastUpdated)}
             </span>
           </div>
 
@@ -147,46 +171,54 @@ export default function PatientDetails() {
 
           {missingVitals.length > 0 && (
             <div className="notice notice-warning" style={{ marginTop: 12 }}>
-              <strong>Missing vital signs ({missingVitals.length}):</strong>{' '}
-              {missingVitals.join(', ')}. Missing values are displayed as UNKNOWN and must never be assumed normal.
+              <strong>Unavailable vital readings ({missingVitals.length}):</strong>{' '}
+              {missingVitals.join(', ')}. Missing readings are shown as UNKNOWN and are never treated as normal.
             </div>
           )}
         </section>
 
-        {/* Section 3: Assessment */}
-        <section className="sheet-section" aria-labelledby="assessment-heading">
-          <h3 id="assessment-heading" className="section-heading" style={{ marginBottom: 12 }}>
-            Assessment
+        {/* 6. Backend evaluation */}
+        <section className="sheet-section" aria-labelledby="sec-evaluation">
+          <h3 id="sec-evaluation" className="section-heading" style={{ marginBottom: 10 }}>
+            6. Backend Evaluation
           </h3>
 
           {!isBackendSource && (
             <div className="notice notice-info" style={{ marginBottom: 12 }}>
               {patient.evaluationSource === 'pending_backend' ? (
                 <>
-                  <strong>Backend evaluation pending:</strong>{' '}
-                  {patient.backendError || 'No backend evaluation has succeeded yet. Submit readings to the backend API to retrieve a live assessment.'}
+                  <strong>Backend evaluation unavailable:</strong>{' '}
+                  {patient.backendError || 'No backend evaluation has been received yet.'}
                 </>
               ) : (
                 <>
-                  <strong>Local fixture record:</strong> This patient came from the pre-existing project dataset. Submit updated readings via Monitoring to fetch a live backend evaluation.
+                  <strong>Initial fixture record:</strong> Submit updated vital readings via Monitoring to obtain a live backend evaluation.
                 </>
               )}
             </div>
           )}
 
-          <dl className="kv-list" style={{ marginBottom: 14 }}>
+          <dl className="kv-list">
             <dt>Backend Suggested Priority</dt>
             <dd>
               <PriorityBadge level={priorityBucket} />
             </dd>
 
+            <dt>Evaluation Explanation</dt>
+            <dd style={{ fontSize: 13 }}>
+              {backendEval?.explanation ||
+                patient.suggestionExplanation || (
+                  <span className="text-missing">Unavailable</span>
+                )}
+            </dd>
+
             <dt>Evaluation Source</dt>
-            <dd style={{ fontSize: 12.5, color: '#707B85' }}>
+            <dd style={{ fontSize: 12.5, color: '#697580' }}>
               {isBackendSource
                 ? `Backend API (${formatDateTime(backendEval?.evaluatedAt)})`
                 : patient.evaluationSource === 'pending_backend'
-                ? 'Awaiting backend API response'
-                : 'Local initial dataset (not evaluated by live backend)'}
+                ? 'Backend API unavailable'
+                : 'Initial local dataset'}
             </dd>
 
             {patient.staffOverride && (
@@ -194,7 +226,7 @@ export default function PatientDetails() {
                 <dt>Staff Decision</dt>
                 <dd>
                   <PriorityBadge level={patient.staffOverride.priority} />
-                  <div style={{ fontSize: 12, color: '#707B85', marginTop: 4 }}>
+                  <div style={{ fontSize: 12, color: '#697580', marginTop: 4 }}>
                     “{patient.staffOverride.reason}” — {patient.staffOverride.staffMember} (
                     {formatDateTime(patient.staffOverride.timestamp)})
                   </div>
@@ -202,54 +234,50 @@ export default function PatientDetails() {
               </>
             )}
           </dl>
+        </section>
 
-          <h4 style={{ fontSize: 13, fontWeight: 700, color: '#303942', marginBottom: 6 }}>
-            Warning Indicators &amp; Explanations
-          </h4>
+        {/* 7. Warning indicators */}
+        <section className="sheet-section" aria-labelledby="sec-warnings">
+          <h3 id="sec-warnings" className="section-heading" style={{ marginBottom: 10 }}>
+            7. Warning Indicators
+          </h3>
 
           {backendEval ? (
-            <>
-              {backendEval.explanation && (
-                <p style={{ fontSize: 13, marginBottom: 10, color: '#303942' }}>
-                  {backendEval.explanation}
-                </p>
-              )}
-              <WarningList
-                newWarnings={backendEval.newWarnings}
-                continuingWarnings={backendEval.continuingWarnings}
-                resolvedWarnings={backendEval.resolvedWarnings}
-                warnings={backendEval.warnings}
-              />
-            </>
+            <WarningList
+              newWarnings={backendEval.newWarnings}
+              continuingWarnings={backendEval.continuingWarnings}
+              resolvedWarnings={backendEval.resolvedWarnings}
+              warnings={backendEval.warnings}
+            />
           ) : (
-            <p style={{ fontSize: 12.5, color: '#707B85' }}>
-              {patient.suggestionExplanation || 'No backend warning evaluation available yet.'}
+            <p style={{ fontSize: 12.5, color: '#697580' }}>
+              No backend warning indicators available for this record.
             </p>
           )}
 
           {Array.isArray(backendEval?.missingFields) && backendEval.missingFields.length > 0 && (
             <div className="notice notice-warning" style={{ marginTop: 12 }}>
-              <strong>Missing information reported by backend:</strong>{' '}
+              <strong>Missing fields reported by backend:</strong>{' '}
               {backendEval.missingFields.join(', ')}
             </div>
           )}
         </section>
 
-        {/* Section 4: AI Explanation (Gemini via Backend Only) */}
-        <section className="sheet-section" aria-labelledby="ai-explanation-heading">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
-            <h3 id="ai-explanation-heading" className="section-heading">
-              AI Explanation
+        {/* 8. AI Explanation */}
+        <section className="sheet-section" aria-labelledby="sec-ai">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
+            <h3 id="sec-ai" className="section-heading">
+              8. AI Explanation (Clinical Summary)
             </h3>
-            <span style={{ fontSize: 11.5, color: '#707B85' }}>
-              Status: {aiStatus?.available ? 'Available' : 'Pending backend endpoint'}
+            <span style={{ fontSize: 12, color: '#697580' }}>
+              {aiStatus?.available ? 'Summary available' : 'Unavailable'}
             </span>
           </div>
 
-          <div className="notice notice-info">
+          <p style={{ fontSize: 12.5, color: '#697580', lineHeight: 1.5 }}>
             {aiStatus?.message ||
-              'Gemini-generated patient summaries will appear here once the backend AI explanation endpoint is connected. No API keys or direct model calls are used in the frontend.'}
-          </div>
+              'Backend AI clinical summary endpoint is currently unavailable. No summary has been generated.'}
+          </p>
         </section>
       </div>
     </div>

@@ -43,9 +43,9 @@ export default function Dashboard() {
       {/* Page Header */}
       <div className="page-header">
         <div>
-          <h2 className="page-title">Emergency Department Dashboard</h2>
+          <h2 className="page-title">Emergency Department Queue</h2>
           <p className="page-subtitle">
-            Patient review queue and recent monitoring activity. Connect backend API for live triage evaluations.
+            Patient review queue and recent monitoring activity.
           </p>
         </div>
         <Link to="/register" className="btn btn-primary">

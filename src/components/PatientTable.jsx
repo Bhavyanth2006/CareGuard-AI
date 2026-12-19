@@ -1,8 +1,8 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { PriorityBadge, WarningStatusText } from './PriorityBadge'
-import { displayValue, getDisplayPriorityBucket, hasValue } from '../utils/patientData'
-import { formatDateTime } from '../utils/formatters'
+import { PriorityBadge, ReviewStatusText } from './PriorityBadge'
+import { getDisplayPriorityBucket, hasValue } from '../utils/patientData'
+import { formatDateTime, formatRelativeTime } from '../utils/formatters'
 
 export default function PatientTable({ patients, emptyMessage = 'No patients match the selected filters.' }) {
   if (!patients || patients.length === 0) {
@@ -16,52 +16,44 @@ export default function PatientTable({ patients, emptyMessage = 'No patients mat
           <tr>
             <th scope="col">Patient ID</th>
             <th scope="col">Age</th>
-            <th scope="col">Sex</th>
-            <th scope="col">Chief Complaint</th>
-            <th scope="col">Suggested Priority</th>
-            <th scope="col">Warning Status</th>
-            <th scope="col">Arrival Time</th>
+            <th scope="col">Chief complaint</th>
+            <th scope="col">Arrival time</th>
+            <th scope="col">Current priority</th>
+            <th scope="col">Last monitored</th>
+            <th scope="col">Review status</th>
             <th scope="col">Action</th>
           </tr>
         </thead>
         <tbody>
           {patients.map((patient) => {
             const bucket = getDisplayPriorityBucket(patient)
-            const hasOverride = Boolean(patient.staffOverride)
+            const lastMonitored =
+              Array.isArray(patient.monitoringHistory) && patient.monitoringHistory.length > 0
+                ? formatRelativeTime(patient.monitoringHistory[0].timestamp)
+                : formatRelativeTime(patient.lastUpdated)
+
             return (
               <tr key={patient.id}>
-                <td className="mono" style={{ whiteSpace: 'nowrap', fontWeight: 600, color: '#23415B' }}>
+                <td className="mono" style={{ whiteSpace: 'nowrap', fontWeight: 600, color: '#263B4A' }}>
                   {patient.id}
                 </td>
                 <td className="tabular" style={{ whiteSpace: 'nowrap' }}>
                   {hasValue(patient.age) ? patient.age : <span className="text-missing">UNKNOWN</span>}
                 </td>
-                <td style={{ whiteSpace: 'nowrap' }}>
-                  {hasValue(patient.sex) ? patient.sex : <span className="text-missing">UNKNOWN</span>}
-                </td>
                 <td className="complaint-cell">
-                  {hasValue(patient.complaint) ? patient.complaint : <span className="text-missing">NOT AVAILABLE</span>}
+                  {hasValue(patient.complaint) ? patient.complaint : <span className="text-missing">Unavailable</span>}
                 </td>
-                <td style={{ whiteSpace: 'nowrap' }}>
-                  <div>
-                    <PriorityBadge level={bucket} />
-                  </div>
-                  {hasOverride && (
-                    <div style={{ fontSize: 11, color: '#707B85', marginTop: 2 }}>
-                      Staff decision recorded
-                    </div>
-                  )}
-                  {!hasOverride && patient.evaluationSource === 'pending_backend' && (
-                    <div style={{ fontSize: 11, color: '#A56A1D', marginTop: 2 }}>
-                      Pending backend
-                    </div>
-                  )}
-                </td>
-                <td style={{ whiteSpace: 'nowrap' }}>
-                  <WarningStatusText patient={patient} />
-                </td>
-                <td className="tabular" style={{ whiteSpace: 'nowrap', color: '#707B85', fontSize: 12 }}>
+                <td className="tabular" style={{ whiteSpace: 'nowrap', color: '#697580', fontSize: 12 }}>
                   {formatDateTime(patient.registeredAt)}
+                </td>
+                <td style={{ whiteSpace: 'nowrap' }}>
+                  <PriorityBadge level={bucket} />
+                </td>
+                <td className="tabular" style={{ whiteSpace: 'nowrap', color: '#697580', fontSize: 12 }}>
+                  {lastMonitored}
+                </td>
+                <td style={{ whiteSpace: 'nowrap' }}>
+                  <ReviewStatusText patient={patient} />
                 </td>
                 <td style={{ whiteSpace: 'nowrap' }}>
                   <Link to={`/patients/${patient.id}`} className="link-btn">
