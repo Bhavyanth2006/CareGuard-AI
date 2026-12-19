@@ -1,0 +1,6 @@
+batch,patient_id,full_name,age,sex,chief_complaint,history,arrival_time,status,scenario,resp_rate,spo2,on_oxygen,systolic_bp,pulse,acvpu,temp_c,news2_score,urgency_tier,missing_fields,one_line_reason
+extra,P021,Siddharth Rao (Synth),59,M,Severe abdominal pain and cold sweats,Peptic ulcer,2026-12-18T18:45:00,waiting,critical_red,25,93,0,86,126,Alert,36.1,10,Red (Critical),,"RR 25/min (high), SpO2 93%, SBP 86 mmHg (low), Pulse 126 bpm (high)"
+extra,P022,Tejaswini Devi (Synth),43,F,Shortness of breath and leg swelling,Chronic kidney disease,2026-12-18T18:46:00,waiting,high_orange,22,92,0,158,108,Alert,36.9,5,Orange (High),,"RR 22/min (elevated), SpO2 92%, Pulse 108 bpm"
+extra,P023,Uday Kiran (Synth),36,M,Persistent nosebleed for 40 minutes,None,2026-12-18T18:47:00,waiting,incomplete_moderate,18,,0,142,98,Alert,,1,Yellow (Moderate),"spo2,temp_c","Pulse 98 bpm; missing: spo2, temp_c"
+extra,P024,Varsha Menon (Synth),29,F,"Food poisoning symptoms, mild cramps",None,2026-12-18T18:48:00,waiting,moderate_yellow,18,98,0,106,96,Alert,37.8,2,Yellow (Moderate),,"SBP 106 mmHg, Pulse 96 bpm"
+extra,P025,Yashwant G (Synth),24,M,Mild wrist sprain from gym workout,None,2026-12-18T18:49:00,waiting,low_green,15,99,0,120,74,Alert,36.7,0,Green (Low),,All recorded vitals within normal range
