@@ -1,0 +1,79 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Inter', 'Roboto', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    color: #263238;
+    background-color: #F7F8FA;
+  }
+
+  body {
+    background-color: #F7F8FA;
+    color: #263238;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd2d9;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9aa5b1;
+}
+
+@layer components {
+  .panel {
+    @apply bg-white border border-[#DFE3E8] rounded-md;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md bg-[#18324B] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#12263A] focus:outline-none focus:ring-2 focus:ring-[#426B8A] focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-[#C9D1D9] bg-white px-4 py-2 text-sm font-medium text-[#263238] transition-colors hover:bg-[#F1F3F6] focus:outline-none focus:ring-2 focus:ring-[#426B8A] focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap;
+  }
+
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md bg-[#B42318] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#911C13] focus:outline-none focus:ring-2 focus:ring-[#B42318] focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap;
+  }
+
+  .input-field {
+    @apply w-full rounded-md border border-[#C9D1D9] bg-white px-3 py-2 text-sm text-[#263238] placeholder:text-[#737D89] transition-colors focus:border-[#18324B] focus:outline-none focus:ring-1 focus:ring-[#18324B];
+  }
+
+  .label-text {
+    @apply block text-sm font-medium text-[#263238] mb-1;
+  }
+
+  .th-cell {
+    @apply px-4 py-2.5 text-left text-xs font-medium text-[#52606D] whitespace-nowrap;
+  }
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-toast-in {
+  animation: toastIn 0.16s ease-out;
+}

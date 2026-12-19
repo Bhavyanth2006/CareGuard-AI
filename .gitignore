@@ -1,4 +1,4 @@
-﻿# Python
+# Python
 __pycache__/
 *.py[cod]
 .venv/
@@ -25,6 +25,16 @@ htmlcov/
 *.sqlite
 *.sqlite3
 
+# Frontend
+node_modules/
+dist/
+
+# Logs
+*.log
+
 # System
 .DS_Store
 Thumbs.db
+
+# Local database archive
+careguard_mongodb_database_package.zip
