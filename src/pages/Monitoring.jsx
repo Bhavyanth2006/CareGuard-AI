@@ -28,7 +28,8 @@ export default function Monitoring() {
   const [selectedId, setSelectedId] = useState(queryPatientId || sortedPatients[0]?.id || '')
   const [search, setSearch] = useState('')
   const [form, setForm] = useState(EMPTY_FORM)
-  const [validationError, setValidationError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
+  const [formError, setFormError] = useState('')
   const [apiError, setApiError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [latestResult, setLatestResult] = useState(null)
@@ -70,7 +71,8 @@ export default function Monitoring() {
       temperature: hasValue(patient.vitals.temperature) ? String(patient.vitals.temperature) : '',
       note: '',
     })
-    setValidationError('')
+    setFieldErrors({})
+    setFormError('')
     setApiError('')
     setLatestResult(null)
   }, [patient?.id])
@@ -82,10 +84,14 @@ export default function Monitoring() {
 
   const updateField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }))
-    setValidationError('')
+    setFormError('')
+    if (fieldErrors[key]) {
+      setFieldErrors((prev) => ({ ...prev, [key]: undefined }))
+    }
   }
 
   const validate = () => {
+    const next = {}
     const hasAny =
       form.respiratoryRate !== '' ||
       form.spo2 !== '' ||
@@ -95,42 +101,38 @@ export default function Monitoring() {
       form.temperature !== ''
 
     if (!hasAny) {
-      return 'Enter at least one vital sign reading before submitting.'
+      setFormError('Enter at least one vital sign reading before submitting.')
+      return false
     }
     if (form.respiratoryRate !== '') {
       const n = Number(form.respiratoryRate)
-      if (Number.isNaN(n) || n < 0 || n > 80) return 'Respiratory Rate must be between 0 and 80 breaths/min.'
+      if (Number.isNaN(n) || n < 0 || n > 80) next.respiratoryRate = 'Range: 0–80 breaths/min.'
     }
     if (form.spo2 !== '') {
       const n = Number(form.spo2)
-      if (Number.isNaN(n) || n < 40 || n > 100) return 'SpO2 must be between 40 and 100%.'
+      if (Number.isNaN(n) || n < 40 || n > 100) next.spo2 = 'Range: 40–100%.'
     }
     if (form.systolicBp !== '') {
       const n = Number(form.systolicBp)
-      if (Number.isNaN(n) || n < 40 || n > 300) return 'Systolic Blood Pressure must be between 40 and 300 mmHg.'
+      if (Number.isNaN(n) || n < 40 || n > 300) next.systolicBp = 'Range: 40–300 mmHg.'
     }
     if (form.pulse !== '') {
       const n = Number(form.pulse)
-      if (Number.isNaN(n) || n < 20 || n > 250) return 'Pulse must be between 20 and 250 bpm.'
+      if (Number.isNaN(n) || n < 20 || n > 250) next.pulse = 'Range: 20–250 bpm.'
     }
     if (form.temperature !== '') {
       const n = Number(form.temperature)
-      if (Number.isNaN(n) || n < 30 || n > 44) return 'Temperature must be between 30.0 and 44.0 °C.'
+      if (Number.isNaN(n) || n < 30 || n > 44) next.temperature = 'Range: 30.0–44.0 °C.'
     }
-    return ''
+    setFieldErrors(next)
+    return Object.keys(next).length === 0
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!patient) return
+    if (!patient || !validate()) return
 
-    const errMsg = validate()
-    if (errMsg) {
-      setValidationError(errMsg)
-      return
-    }
-
-    setValidationError('')
+    setFormError('')
     setApiError('')
     setSubmitting(true)
 
@@ -150,18 +152,17 @@ export default function Monitoring() {
     <div>
       <div className="page-header">
         <div>
-          <h2 className="page-title">Patient Monitoring</h2>
+          <h2 className="page-title">Record vitals</h2>
           <p className="page-subtitle">
-            Submit updated vital signs to <span className="mono">{apiConfig.monitoringUrl}</span> for backend evaluation.
+            Submit updated vital readings to <span className="mono">{apiConfig.monitoringUrl}</span> for backend evaluation.
           </p>
         </div>
         <Link to={patient ? `/monitoring-history?patient=${patient.id}` : '/monitoring-history'} className="btn btn-secondary">
-          Monitoring History
+          Monitoring history
         </Link>
       </div>
 
       <div className="workspace-split">
-        {/* Patient Selector */}
         <aside className="selector-pane" aria-label="Select patient">
           <div className="selector-search">
             <input
@@ -169,8 +170,8 @@ export default function Monitoring() {
               className="form-control"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search Patient ID or complaint"
-              aria-label="Search patients to monitor"
+              placeholder="Search patient ID or complaint"
+              aria-label="Search patients"
             />
           </div>
           <div className="selector-list">
@@ -189,11 +190,9 @@ export default function Monitoring() {
                     }`}
                   >
                     <div className="selector-item-top">
-                      <span className="mono" style={{ fontWeight: 700, color: '#23415B' }}>
-                        {p.id}
-                      </span>
+                      <span className="mono patient-id-tag">{p.id}</span>
                       {p.needsReassessment && (
-                        <span style={{ color: '#A56A1D', fontWeight: 600 }}>Reassess</span>
+                        <span className="selector-reassess">Reassess</span>
                       )}
                     </div>
                     <div className="selector-item-name">{p.name}</div>
@@ -205,40 +204,36 @@ export default function Monitoring() {
           </div>
         </aside>
 
-        {/* Monitoring Workspace */}
         <div className="content-sheet">
           {!patient ? (
             <div className="empty-state">Select a patient from the list.</div>
           ) : (
             <>
-              {/* Patient Header */}
               <section className="sheet-section">
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+                <div className="row-between-start">
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <span className="mono" style={{ fontWeight: 700, color: '#23415B' }}>
-                        {patient.id}
-                      </span>
+                    <div className="section-actions">
+                      <span className="mono patient-id-tag">{patient.id}</span>
                       <PriorityBadge level={getDisplayPriorityBucket(patient)} />
                     </div>
-                    <h3 className="section-heading" style={{ marginTop: 4 }}>{patient.name}</h3>
-                    <p style={{ fontSize: 12.5, color: '#707B85', marginTop: 2 }}>
+                    <h3 className="section-heading mt-xs">{patient.name}</h3>
+                    <p className="text-small text-muted mt-xs">
                       {patient.complaint} · Last updated: {formatDateTime(patient.lastUpdated)}
                     </p>
                   </div>
 
                   <div className="section-actions">
                     <Link to={`/patients/${patient.id}`} className="btn btn-secondary">
-                      Patient Details
+                      Patient details
                     </Link>
                     <Link to={`/review?patient=${patient.id}`} className="btn btn-secondary">
-                      Staff Review
+                      Override priority
                     </Link>
                   </div>
                 </div>
 
                 {patient.staffOverride && (
-                  <div className="notice notice-info" style={{ marginTop: 12 }}>
+                  <div className="notice notice-info mt-md">
                     <strong>Previous staff decision preserved:</strong>{' '}
                     {patient.staffOverride.staffMember} recorded{' '}
                     <strong>{patient.staffOverride.priority.toUpperCase()}</strong> ({formatDateTime(patient.staffOverride.timestamp)}).
@@ -247,51 +242,42 @@ export default function Monitoring() {
                 )}
               </section>
 
-              {/* Current Readings Table */}
               <section className="sheet-section">
-                <h3 className="section-heading" style={{ marginBottom: 10 }}>
-                  Current Recorded Vital Signs
-                </h3>
+                <h3 className="section-heading mb-sm">Current vital readings</h3>
                 <VitalSigns vitals={patient.vitals} />
               </section>
 
-              {/* Monitoring Form */}
               <form onSubmit={handleSubmit} className="sheet-section" noValidate>
-                <h3 className="section-heading" style={{ marginBottom: 4 }}>
-                  Submit Updated Readings
-                </h3>
-                <p style={{ fontSize: 12, color: '#707B85', marginBottom: 14 }}>
-                  Leave unknown fields blank. Evaluation is performed strictly by the backend monitoring endpoint.
+                <h3 className="section-heading mb-xs">Record vitals</h3>
+                <p className="form-hint mb-md">
+                  Leave unmeasured fields blank. Priority and warning evaluation are returned by the backend API.
                 </p>
 
-                {validationError && (
-                  <div className="notice notice-error" style={{ marginBottom: 12 }}>
-                    {validationError}
-                  </div>
+                {formError && (
+                  <div className="notice notice-error mb-md">{formError}</div>
                 )}
 
                 {apiError && (
-                  <div className="notice notice-error" style={{ marginBottom: 12 }}>
+                  <div className="notice notice-error mb-md">
                     <strong>Backend connection error:</strong> {apiError}
-                    <div style={{ marginTop: 4, fontSize: 12 }}>
-                      No local priority calculation was performed and no evaluation was saved. Confirm the backend server is running and retry.
+                    <div className="text-small mt-xs">
+                      No local priority calculation was performed and no evaluation was saved.
                     </div>
                   </div>
                 )}
 
                 <div className="form-grid-3">
                   <div>
-                    <label htmlFor="mon-rr" className="form-label">Respiratory Rate (breaths/min)</label>
+                    <label htmlFor="mon-rr" className="form-label">Respiratory rate (breaths/min)</label>
                     <input
                       id="mon-rr"
                       type="number"
-                      min="0"
-                      max="80"
-                      className="form-control"
+                      className={`form-control${fieldErrors.respiratoryRate ? ' has-error' : ''}`}
                       value={form.respiratoryRate}
                       onChange={(e) => updateField('respiratoryRate', e.target.value)}
-                      placeholder="UNKNOWN"
+                      placeholder="Not recorded"
                     />
+                    {fieldErrors.respiratoryRate && <p className="field-error">{fieldErrors.respiratoryRate}</p>}
                   </div>
 
                   <div>
@@ -299,13 +285,12 @@ export default function Monitoring() {
                     <input
                       id="mon-spo2"
                       type="number"
-                      min="40"
-                      max="100"
-                      className="form-control"
+                      className={`form-control${fieldErrors.spo2 ? ' has-error' : ''}`}
                       value={form.spo2}
                       onChange={(e) => updateField('spo2', e.target.value)}
-                      placeholder="UNKNOWN"
+                      placeholder="Not recorded"
                     />
+                    {fieldErrors.spo2 && <p className="field-error">{fieldErrors.spo2}</p>}
                   </div>
 
                   <div>
@@ -313,13 +298,12 @@ export default function Monitoring() {
                     <input
                       id="mon-sbp"
                       type="number"
-                      min="40"
-                      max="300"
-                      className="form-control"
+                      className={`form-control${fieldErrors.systolicBp ? ' has-error' : ''}`}
                       value={form.systolicBp}
                       onChange={(e) => updateField('systolicBp', e.target.value)}
-                      placeholder="UNKNOWN"
+                      placeholder="Not recorded"
                     />
+                    {fieldErrors.systolicBp && <p className="field-error">{fieldErrors.systolicBp}</p>}
                   </div>
 
                   <div>
@@ -327,13 +311,12 @@ export default function Monitoring() {
                     <input
                       id="mon-pulse"
                       type="number"
-                      min="20"
-                      max="250"
-                      className="form-control"
+                      className={`form-control${fieldErrors.pulse ? ' has-error' : ''}`}
                       value={form.pulse}
                       onChange={(e) => updateField('pulse', e.target.value)}
-                      placeholder="UNKNOWN"
+                      placeholder="Not recorded"
                     />
+                    {fieldErrors.pulse && <p className="field-error">{fieldErrors.pulse}</p>}
                   </div>
 
                   <div>
@@ -346,7 +329,7 @@ export default function Monitoring() {
                     >
                       {ACVPU_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
-                          {opt.label}
+                          {opt.value === '' ? 'Not recorded' : opt.label}
                         </option>
                       ))}
                     </select>
@@ -358,60 +341,56 @@ export default function Monitoring() {
                       id="mon-temp"
                       type="number"
                       step="0.1"
-                      min="30"
-                      max="44"
-                      className="form-control"
+                      className={`form-control${fieldErrors.temperature ? ' has-error' : ''}`}
                       value={form.temperature}
                       onChange={(e) => updateField('temperature', e.target.value)}
-                      placeholder="UNKNOWN"
+                      placeholder="Not recorded"
                     />
+                    {fieldErrors.temperature && <p className="field-error">{fieldErrors.temperature}</p>}
                   </div>
                 </div>
 
-                <div style={{ marginTop: 14 }}>
-                  <label htmlFor="mon-note" className="form-label">Observation Note (optional)</label>
+                <div className="mt-md">
+                  <label htmlFor="mon-note" className="form-label">Observation note (optional)</label>
                   <input
                     id="mon-note"
                     type="text"
                     className="form-control"
                     value={form.note}
                     onChange={(e) => updateField('note', e.target.value)}
-                    placeholder="Repeat observation context"
+                    placeholder="Not recorded"
                   />
                 </div>
 
-                <div style={{ marginTop: 16, display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                <div className="row-end">
                   <button type="submit" className="btn btn-primary" disabled={submitting}>
-                    {submitting ? 'Evaluating with backend…' : 'Submit Readings for Evaluation'}
+                    {submitting ? 'Evaluating…' : 'Record vitals'}
                   </button>
                 </div>
               </form>
 
-              {/* Latest Backend Evaluation Result */}
               {latestResult && latestResult.evaluation && (
                 <section className="sheet-section" aria-live="polite">
-                  <div className="notice notice-success" style={{ marginBottom: 14 }}>
+                  <div className="notice notice-success mb-md">
                     <strong>Backend evaluation received</strong> ({formatDateTime(latestResult.evaluation.evaluatedAt)}).
                     {latestResult.evaluation.priorityChanged && (
-                      <span> Suggested priority changed from previous evaluation.</span>
+                      <span> Priority changed from previous evaluation.</span>
                     )}
                   </div>
 
-                  <div className="comparison-grid" style={{ marginBottom: 14 }}>
+                  <div className="comparison-grid mb-md">
                     <div className="comparison-col">
-                      <div className="comparison-col-label">Previous Evaluation</div>
+                      <div className="comparison-col-label">Previous evaluation</div>
                       <PriorityBadge level={latestResult.historyEntry.previousEvaluation?.priorityBucket} />
                     </div>
                     <div className="comparison-col">
-                      <div className="comparison-col-label">Latest Backend Evaluation</div>
+                      <div className="comparison-col-label">Latest backend evaluation</div>
                       <PriorityBadge level={latestResult.evaluation.priorityBucket} />
                     </div>
                   </div>
 
                   {latestResult.evaluation.explanation && (
-                    <p style={{ fontSize: 13, marginBottom: 12 }}>
-                      {latestResult.evaluation.explanation}
-                    </p>
+                    <p className="mb-md">{latestResult.evaluation.explanation}</p>
                   )}
 
                   <WarningList

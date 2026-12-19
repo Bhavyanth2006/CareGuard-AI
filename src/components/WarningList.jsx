@@ -24,11 +24,7 @@ export default function WarningList({
     newWarnings.length > 0 || continuingWarnings.length > 0 || resolvedWarnings.length > 0
 
   if (!hasCategorized && warnings.length === 0) {
-    return (
-      <p style={{ fontSize: 12.5, color: '#707B85' }}>
-        {emptyText}
-      </p>
-    )
+    return <p className="text-small text-muted">{emptyText}</p>
   }
 
   return (
@@ -39,7 +35,7 @@ export default function WarningList({
           <li key={`new-${idx}`} className="warning-list-item new">
             <div className="warning-item-title">
               <span>{item.title}</span>
-              <span className="warning-tag" style={{ color: '#B93838' }}>Newly triggered</span>
+              <span className="warning-tag warning-tag-new">Newly triggered</span>
             </div>
             {item.detail && <p className="warning-item-detail">{item.detail}</p>}
           </li>
@@ -52,7 +48,7 @@ export default function WarningList({
           <li key={`cont-${idx}`} className="warning-list-item continuing">
             <div className="warning-item-title">
               <span>{item.title}</span>
-              <span className="warning-tag" style={{ color: '#A56A1D' }}>Continuing</span>
+              <span className="warning-tag warning-tag-continuing">Continuing</span>
             </div>
             {item.detail && <p className="warning-item-detail">{item.detail}</p>}
           </li>
@@ -65,7 +61,7 @@ export default function WarningList({
           <li key={`res-${idx}`} className="warning-list-item resolved">
             <div className="warning-item-title">
               <span>{item.title}</span>
-              <span className="warning-tag" style={{ color: '#347653' }}>No longer triggered</span>
+              <span className="warning-tag warning-tag-resolved">No longer triggered</span>
             </div>
             {item.detail && <p className="warning-item-detail">{item.detail}</p>}
           </li>

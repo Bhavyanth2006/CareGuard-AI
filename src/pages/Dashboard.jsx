@@ -8,11 +8,11 @@ import { formatDateTime } from '../utils/formatters'
 import '../styles/dashboard.css'
 
 const PRIORITY_FILTER_OPTIONS = [
-  { key: 'all', label: 'All Priorities' },
-  { key: 'high', label: 'High Priority' },
-  { key: 'medium', label: 'Medium Priority' },
-  { key: 'low', label: 'Low Priority' },
-  { key: 'insufficient', label: 'Insufficient Data' },
+  { key: 'all', label: 'All priorities' },
+  { key: 'high', label: 'High priority' },
+  { key: 'medium', label: 'Medium priority' },
+  { key: 'low', label: 'Low priority' },
+  { key: 'insufficient', label: 'Insufficient data' },
 ]
 
 export default function Dashboard() {
@@ -40,27 +40,26 @@ export default function Dashboard() {
 
   return (
     <div>
-      {/* Page Header */}
       <div className="page-header">
         <div>
           <h2 className="page-title">Emergency Department Queue</h2>
           <p className="page-subtitle">
-            Patient review queue and recent monitoring activity.
+            Patient priority queue and recent monitoring activity.
           </p>
         </div>
         <Link to="/register" className="btn btn-primary">
-          Register Patient
+          Register patient
         </Link>
       </div>
 
-      {/* 5 Summary Statistics in a single clean strip */}
+      {/* Compact 5-count summary strip */}
       <div className="stats-strip" role="region" aria-label="Queue summary statistics">
         <button
           type="button"
           className={`stat-cell${priorityFilter === 'all' ? ' active' : ''}`}
           onClick={() => setPriorityFilter('all')}
         >
-          <div className="stat-label">Total Patients</div>
+          <div className="stat-label">Total patients</div>
           <div className="stat-value">{stats.total}</div>
         </button>
 
@@ -69,8 +68,8 @@ export default function Dashboard() {
           className={`stat-cell${priorityFilter === 'high' ? ' active' : ''}`}
           onClick={() => setPriorityFilter((prev) => (prev === 'high' ? 'all' : 'high'))}
         >
-          <div className="stat-label">High Priority</div>
-          <div className="stat-value high">{stats.high}</div>
+          <div className="stat-label">High priority</div>
+          <div className="stat-value">{stats.high}</div>
         </button>
 
         <button
@@ -78,8 +77,8 @@ export default function Dashboard() {
           className={`stat-cell${priorityFilter === 'medium' ? ' active' : ''}`}
           onClick={() => setPriorityFilter((prev) => (prev === 'medium' ? 'all' : 'medium'))}
         >
-          <div className="stat-label">Medium Priority</div>
-          <div className="stat-value medium">{stats.medium}</div>
+          <div className="stat-label">Medium priority</div>
+          <div className="stat-value">{stats.medium}</div>
         </button>
 
         <button
@@ -87,8 +86,8 @@ export default function Dashboard() {
           className={`stat-cell${priorityFilter === 'low' ? ' active' : ''}`}
           onClick={() => setPriorityFilter((prev) => (prev === 'low' ? 'all' : 'low'))}
         >
-          <div className="stat-label">Low Priority</div>
-          <div className="stat-value low">{stats.low}</div>
+          <div className="stat-label">Low priority</div>
+          <div className="stat-value">{stats.low}</div>
         </button>
 
         <button
@@ -98,17 +97,17 @@ export default function Dashboard() {
             setPriorityFilter((prev) => (prev === 'insufficient' ? 'all' : 'insufficient'))
           }
         >
-          <div className="stat-label">Insufficient Data</div>
-          <div className="stat-value insufficient">{stats.insufficient}</div>
+          <div className="stat-label">Insufficient data</div>
+          <div className="stat-value">{stats.insufficient}</div>
         </button>
       </div>
 
-      {/* Main Patient Priority / Review Queue */}
+      {/* Main Patient Priority Queue */}
       <section className="content-sheet" aria-labelledby="queue-heading">
         <div className="toolbar">
           <div>
             <h3 id="queue-heading" className="section-heading">
-              Patient Priority Queue
+              Patient review queue
             </h3>
             <span className="toolbar-count">
               Showing {filteredPatients.length} of {sortedPatients.length} patients
@@ -121,14 +120,14 @@ export default function Dashboard() {
               className="form-control toolbar-search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search Patient ID or complaint"
+              placeholder="Search patient ID or complaint"
               aria-label="Search patients"
             />
             <select
               className="form-control toolbar-select"
               value={priorityFilter}
               onChange={(e) => setPriorityFilter(e.target.value)}
-              aria-label="Filter by suggested priority"
+              aria-label="Filter by priority"
             >
               {PRIORITY_FILTER_OPTIONS.map((opt) => (
                 <option key={opt.key} value={opt.key}>
@@ -158,29 +157,29 @@ export default function Dashboard() {
       <section className="sub-section" aria-labelledby="recent-monitoring-heading">
         <div className="sub-section-header">
           <h3 id="recent-monitoring-heading" className="section-heading">
-            Recent Monitoring Activity
+            Recent monitoring activity
           </h3>
           <Link to="/monitoring-history" className="link-btn">
-            View full monitoring history
+            View monitoring history
           </Link>
         </div>
 
         <div className="content-sheet">
           {recentMonitoringActivity.length === 0 ? (
             <div className="empty-state">
-              No backend monitoring evaluations recorded yet. Submit updated vital signs on the{' '}
-              <Link to="/monitoring" className="link-btn">Monitoring</Link> page to record activity.
+              No backend monitoring evaluations recorded yet.{' '}
+              <Link to="/monitoring" className="link-btn">Record vitals</Link> to log activity.
             </div>
           ) : (
             <div className="table-wrap">
-              <table className="data-table">
+              <table className="data-table queue-table">
                 <thead>
                   <tr>
                     <th scope="col">Timestamp</th>
                     <th scope="col">Patient ID</th>
-                    <th scope="col">Previous Priority</th>
-                    <th scope="col">Current Priority</th>
-                    <th scope="col">Warnings Summary</th>
+                    <th scope="col">Previous priority</th>
+                    <th scope="col">Current priority</th>
+                    <th scope="col">Warnings</th>
                     <th scope="col">Action</th>
                   </tr>
                 </thead>
@@ -190,10 +189,10 @@ export default function Dashboard() {
                     const resCount = item.currentEvaluation?.resolvedWarnings?.length || 0
                     return (
                       <tr key={item.id}>
-                        <td className="tabular" style={{ whiteSpace: 'nowrap', color: '#707B85' }}>
+                        <td className="tabular cell-nowrap text-muted">
                           {formatDateTime(item.timestamp)}
                         </td>
-                        <td className="mono" style={{ fontWeight: 600, color: '#23415B' }}>
+                        <td className="mono patient-id-tag">
                           {item.patientId}
                         </td>
                         <td>
@@ -202,24 +201,12 @@ export default function Dashboard() {
                         <td>
                           <PriorityBadge level={item.currentEvaluation?.priorityBucket} />
                         </td>
-                        <td style={{ fontSize: 12 }}>
-                          {newCount > 0 && (
-                            <span className="warning-text-critical" style={{ marginRight: 10 }}>
-                              {newCount} new
-                            </span>
-                          )}
-                          {resCount > 0 && (
-                            <span style={{ color: '#347653', fontWeight: 600 }}>
-                              {resCount} resolved
-                            </span>
-                          )}
-                          {newCount === 0 && resCount === 0 && (
-                            <span className="warning-text-none">No change</span>
-                          )}
+                        <td className="text-small text-muted">
+                          {newCount > 0 ? `${newCount} new` : resCount > 0 ? `${resCount} resolved` : 'No change'}
                         </td>
                         <td>
                           <Link to={`/patients/${item.patientId}`} className="link-btn">
-                            View Details
+                            View details
                           </Link>
                         </td>
                       </tr>

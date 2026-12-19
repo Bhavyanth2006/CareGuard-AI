@@ -11,18 +11,18 @@ export function PriorityBadge({ level, labelOverride = null }) {
 
 export function ReviewStatusText({ patient }) {
   if (patient?.needsReassessment) {
-    return <span className="warning-text">Reassessment needed</span>
+    return <span className="review-status reviewed">Reassessment needed</span>
   }
 
   if (patient?.staffReviewStatus === 'Staff Override Applied') {
-    return <span style={{ fontSize: 12, color: '#263B4A', fontWeight: 500 }}>Override applied</span>
+    return <span className="review-status reviewed">Overridden</span>
   }
 
   if (patient?.staffReviewStatus === 'Staff Reviewed') {
-    return <span style={{ fontSize: 12, color: '#347653', fontWeight: 500 }}>Reviewed</span>
+    return <span className="review-status reviewed">Reviewed</span>
   }
 
-  return <span style={{ fontSize: 12, color: '#697580' }}>Awaiting review</span>
+  return <span className="review-status">Awaiting review</span>
 }
 
 export default PriorityBadge

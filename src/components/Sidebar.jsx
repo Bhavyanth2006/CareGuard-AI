@@ -2,12 +2,12 @@ import React, { useState } from 'react'
 import { NavLink } from 'react-router-dom'
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', end: true },
-  { to: '/register', label: 'Register Patient' },
-  { to: '/monitoring', label: 'Monitoring', alertKey: 'reassessment' },
-  { to: '/monitoring-history', label: 'Monitoring History' },
-  { to: '/review', label: 'Staff Review' },
-  { to: '/audit', label: 'Audit History' },
+  { to: '/', label: 'Queue', end: true },
+  { to: '/register', label: 'Register patient' },
+  { to: '/monitoring', label: 'Record vitals', alertKey: 'reassessment' },
+  { to: '/monitoring-history', label: 'Monitoring history' },
+  { to: '/review', label: 'Override priority' },
+  { to: '/audit', label: 'Audit history' },
 ]
 
 export default function Sidebar({

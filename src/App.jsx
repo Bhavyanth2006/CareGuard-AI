@@ -62,8 +62,8 @@ function AppShell() {
           </main>
 
           <footer className="app-footer">
-            <span>CareGuard AI — Emergency Triage and Dynamic Patient Monitoring System</span>
-            <span>Decision support prototype · Staff retain all final clinical decisions</span>
+            <span>CareGuard AI — Emergency Triage</span>
+            <span>Decision support only. Staff make the final decision.</span>
           </footer>
         </div>
       </div>
@@ -89,7 +89,7 @@ function AppShell() {
           </>
         }
       >
-        <p style={{ lineHeight: 1.5, color: '#707B85' }}>
+        <p className="text-muted">
           Any newly registered patients, monitoring updates, and audit entries stored in LocalStorage for this session will be cleared.
         </p>
       </Modal>

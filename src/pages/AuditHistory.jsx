@@ -34,7 +34,7 @@ export default function AuditHistory() {
       'Previous Suggestion',
       'Staff Decision',
       'Action Type',
-      'Reason',
+      'Reason for Change',
       'Staff Member',
     ]
     const esc = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`
@@ -68,7 +68,7 @@ export default function AuditHistory() {
     <div>
       <div className="page-header">
         <div>
-          <h2 className="page-title">Audit History</h2>
+          <h2 className="page-title">Audit history</h2>
           <p className="page-subtitle">
             Append-only log of staff priority decisions ({auditHistory.length} records).
           </p>
@@ -94,7 +94,7 @@ export default function AuditHistory() {
               className="form-control toolbar-search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search Patient ID, staff, reason"
+              placeholder="Search patient ID, staff, reason"
               aria-label="Search audit history"
             />
             <select
@@ -103,11 +103,11 @@ export default function AuditHistory() {
               onChange={(e) => setPriorityFilter(e.target.value)}
               aria-label="Filter by staff decision"
             >
-              <option value="all">All Decisions</option>
-              <option value="high">High Priority</option>
-              <option value="medium">Medium Priority</option>
-              <option value="low">Low Priority</option>
-              <option value="insufficient">Insufficient Data</option>
+              <option value="all">All decisions</option>
+              <option value="high">High priority</option>
+              <option value="medium">Medium priority</option>
+              <option value="low">Low priority</option>
+              <option value="insufficient">Insufficient data</option>
             </select>
           </div>
         </div>
@@ -116,29 +116,27 @@ export default function AuditHistory() {
           <div className="empty-state">No audit records match your filters.</div>
         ) : (
           <div className="table-wrap">
-            <table className="data-table">
+            <table className="data-table queue-table">
               <thead>
                 <tr>
-                  <th scope="col">Date and Time</th>
+                  <th scope="col">Date and time</th>
                   <th scope="col">Patient ID</th>
-                  <th scope="col">Previous Suggestion</th>
-                  <th scope="col">Staff Decision</th>
-                  <th scope="col">Reason</th>
-                  <th scope="col">Staff Member</th>
+                  <th scope="col">Previous suggestion</th>
+                  <th scope="col">Staff decision</th>
+                  <th scope="col">Reason for change</th>
+                  <th scope="col">Staff member</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.map((rec) => (
                   <tr key={rec.id}>
-                    <td className="tabular" style={{ whiteSpace: 'nowrap' }} title={rec.id}>
+                    <td className="tabular cell-nowrap" title={rec.id}>
                       {formatDateTime(rec.timestamp)}
                     </td>
-                    <td style={{ whiteSpace: 'nowrap' }}>
-                      <div className="mono" style={{ fontWeight: 600, color: '#23415B' }}>
-                        {rec.patientId}
-                      </div>
+                    <td className="cell-nowrap">
+                      <span className="mono patient-id-tag">{rec.patientId}</span>
                       {rec.patientName && (
-                        <div style={{ fontSize: 11.5, color: '#707B85' }}>{rec.patientName}</div>
+                        <div className="text-small text-muted">{rec.patientName}</div>
                       )}
                     </td>
                     <td>
@@ -147,13 +145,11 @@ export default function AuditHistory() {
                     <td>
                       <PriorityBadge level={rec.newStaffPriority} />
                       {rec.actionType === 'Staff Override Applied' && (
-                        <div style={{ fontSize: 11, color: '#707B85', marginTop: 2 }}>
-                          Override
-                        </div>
+                        <span className="overridden-tag">Overridden</span>
                       )}
                     </td>
-                    <td style={{ maxWidth: 320 }}>{rec.reason}</td>
-                    <td style={{ whiteSpace: 'nowrap', color: '#707B85' }}>{rec.staffMember}</td>
+                    <td className="cell-truncate" title={rec.reason}>{rec.reason}</td>
+                    <td className="cell-nowrap text-muted">{rec.staffMember}</td>
                   </tr>
                 ))}
               </tbody>

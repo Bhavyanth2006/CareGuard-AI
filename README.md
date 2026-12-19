@@ -1,70 +1,49 @@
-# CareGuard-AI — SmartTriage (Emergency Patient Support System)
+# CareGuard AI — Emergency Triage and Dynamic Patient Monitoring System
 
-A modern, responsive React + Vite + Tailwind CSS hackathon prototype demonstrating emergency casualty desk prioritization and human-in-the-loop staff review workflows.
+A clinical emergency department triage queue and patient monitoring frontend built with React, Vite, and CSS variables.
 
-> **Important Prototype Disclaimer:** SmartTriage is a **non-diagnostic clinical decision-support demonstration** powered by fictional patient data and simplified simulated rules. It does **not** diagnose medical conditions, does **not** use validated clinical triage thresholds, and does **not** replace qualified doctors or nurses. All final priority decisions remain under qualified staff control. Missing vital signs are displayed as `"Not Recorded"` and are **never assumed to be normal**.
+> **Decision support only. Staff make the final decision.** Missing vital signs are displayed as `"Not recorded"` and are never assumed normal.
 
-## Features & Complete Workflow
+## Features
 
-`Patient Registration → Suggested Assessment → Priority Queue → Patient Monitoring → Reassessment → Staff Override → Audit History`
+1. **Emergency Department Queue (`/`)**
+   - Compact summary counts: Total patients, High priority, Medium priority, Low priority, Insufficient data
+   - Compact, priority-ordered queue table showing Priority badge, Patient ID, Age, Chief complaint, one-line Reason, Waiting time, Review status (`Overridden` tag when overridden by staff), and View details action
+   - Search by Patient ID or complaint, priority filter, and Recent monitoring activity table
 
-1. **Dashboard (`/`)**
-   - 4 clickable KPI cards: Total Patients, Immediate Staff Review, Staff Reviewed, Awaiting Staff Review
-   - Live queue status, live clock, Surge Mode indicator (~40 patients/hour)
-   - Search by Patient ID, name, or complaint + urgency filter
-   - Priority-ordered table of **40 simulated patients** (sorted by confirmed staff priority when overridden, otherwise by simulated demonstration priority)
-   - Selected patient details panel + Recharts urgency distribution chart
+2. **Patient Record (`/patients/:patientId`)**
+   - Structured clinical sections: Patient information, Chief complaint, Medical history, Arrival information, Current vital readings (`Respiratory rate`, `SpO2`, `Systolic blood pressure`, `Pulse`, `ACVPU`, `Temperature`), Backend evaluation, Warning indicators, and AI explanation (clinical summary)
+   - Missing readings always display as `"Not recorded"`
 
-2. **Patient Registration (`/register`)**
-   - Auto-generated Patient ID
-   - Allows missing fields (saved and displayed as `"Not Recorded"`, flagged with warnings)
-   - Input validation for age, heart rate, blood pressure (`SYS/DIA`), SpO2, and body temperature
-   - Live non-diagnostic suggested urgency preview
-   - Persists immediately to `localStorage`
+3. **Register Patient (`/register`)**
+   - Standard form with labels above inputs and per-field validation
+   - Submits intake data to `POST /api/triage/evaluate` via `src/services/api.js`
+   - If the backend is unavailable, saves the record honestly as `Insufficient data` / `Not recorded` without calculating priority in React
 
-3. **Patient Monitoring (`/monitoring`)**
-   - Search & select any patient
-   - Current readings, previous reading history timeline, and Recharts vital-sign trends (Heart Rate, SpO2, Temperature)
-   - Form to record new readings with previous vs latest comparison
-   - Triggers **Reassessment Alerts** when readings change — confirmed staff overrides are **never silently overwritten**
+4. **Record Vitals (`/monitoring`) & Monitoring History (`/monitoring-history`)**
+   - Searchable patient selector and 6-vital submission form wired to `POST /api/monitoring/evaluate`
+   - Displays loading state, backend connection errors, previous vs. latest evaluation comparison, and newly triggered / continuing / resolved warnings
+   - Chronological monitoring history comparing previous and latest readings and evaluations
+   - Never silently overwrites prior staff priority decisions
 
-4. **Staff Review (`/review`)**
-   - Full patient summary, suggested urgency & triggered demo rules, missing information warnings, and previous staff decision
-   - Staff priority override dropdown, staff member selector, mandatory reason text field, and confirmation dialog
-   - Preserves original suggested priority separately and displays **`Staff Override Applied`**
+5. **Override Priority (`/review`) & Audit History (`/audit`)**
+   - Staff priority override form with staff member selector, mandatory `"Reason for change"`, and confirmation modal
+   - Append-only audit log with search, priority filter, and CSV export
+   - Browser `localStorage` persistence
 
-5. **Audit History (`/audit`)**
-   - Append-only log recording timestamp, Patient ID, previous suggested priority, new staff priority, reason for change, and staff member
-   - Search, priority/action filtering, and CSV export
+## Setup Instructions
 
-## Hackathon Demonstration Controls (Top Navbar)
-
-- **Surge Mode Toggle**: Highlights high-volume casualty simulation (~40 patients/hour)
-- **Simulate Patient Change**: Picks a fictional patient, alters readings, shows previous vs latest values, triggers a reassessment alert, and preserves any prior confirmed staff override
-- **Load 40 Demo Patients**: Refreshes the queue with 40 fictional emergency desk arrivals
-- **Reset Demo Data**: Clears `localStorage` changes and restores default demo data
-
-## Getting Started
-
-```bash
-npm install
-npm run dev
-```
-
-Open the local URL shown in the terminal (default `http://localhost:5173`).
-
-### Production Build
-
-```bash
-npm run build
-npm run preview
-```
-
-## Tech Stack
-
-- React 18 & Vite 5
-- React Router DOM 6
-- Tailwind CSS 3
-- Lucide React Icons
-- Recharts
-- Browser `localStorage` persistence
+1. Copy `.env.example` to `.env` and set the backend URL if needed:
+   ```env
+   VITE_API_BASE_URL=http://127.0.0.1:8000
+   ```
+2. Install dependencies and run the development server:
+   ```bash
+   npm install
+   npm run dev
+   ```
+3. Build for production:
+   ```bash
+   npm run build
+   npm run preview
+   ```

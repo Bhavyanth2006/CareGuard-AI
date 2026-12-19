@@ -30,12 +30,12 @@ export default function VitalSigns({ vitals = {} }) {
                 <td>{label}</td>
                 <td className="vitals-value">
                   {recorded ? (
-                    displayValue(val, unit)
+                    displayValue(val, unit, 'Not recorded')
                   ) : (
-                    <span className="text-missing">UNKNOWN</span>
+                    <span className="text-missing">Not recorded</span>
                   )}
                 </td>
-                <td style={{ fontSize: 12, color: recorded ? '#707B85' : '#A56A1D' }}>
+                <td className={recorded ? 'vital-status-recorded' : 'vital-status-missing'}>
                   {recorded ? 'Recorded' : 'Not recorded — do not assume normal'}
                 </td>
               </tr>

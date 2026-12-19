@@ -29,23 +29,23 @@ export default function MonitoringHistory() {
     <div>
       <div className="page-header">
         <div>
-          <h2 className="page-title">Monitoring History</h2>
+          <h2 className="page-title">Monitoring history</h2>
           <p className="page-subtitle">
             Chronological log of backend monitoring evaluations, vital sign comparisons, and warning changes.
           </p>
         </div>
         <Link to="/monitoring" className="btn btn-primary">
-          Record New Readings
+          Record vitals
         </Link>
       </div>
 
       <div className="content-sheet">
         <div className="toolbar">
-          <div style={{ fontSize: 12.5, color: '#707B85' }}>
+          <div className="toolbar-count">
             Showing {filteredEntries.length} evaluation record{filteredEntries.length !== 1 ? 's' : ''}
           </div>
           <div className="toolbar-controls">
-            <label htmlFor="history-patient-filter" style={{ fontSize: 12, color: '#707B85' }}>
+            <label htmlFor="history-patient-filter" className="history-filter-label">
               Patient:
             </label>
             <select
@@ -54,7 +54,7 @@ export default function MonitoringHistory() {
               value={patientFilter}
               onChange={(e) => handleFilterChange(e.target.value)}
             >
-              <option value="all">All Patients</option>
+              <option value="all">All patients</option>
               {patients.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.id} — {p.name}
@@ -66,9 +66,9 @@ export default function MonitoringHistory() {
 
         {filteredEntries.length === 0 ? (
           <div className="empty-state">
-            No backend monitoring evaluations have been recorded yet
-            {patientFilter !== 'all' ? ` for ${patientFilter}` : ''}. Submit updated readings on the{' '}
-            <Link to="/monitoring" className="link-btn">Monitoring</Link> page to build history.
+            No backend monitoring evaluations recorded yet
+            {patientFilter !== 'all' ? ` for ${patientFilter}` : ''}.{' '}
+            <Link to="/monitoring" className="link-btn">Record vitals</Link> to build history.
           </div>
         ) : (
           <div>
@@ -80,51 +80,47 @@ export default function MonitoringHistory() {
 
               return (
                 <article key={entry.id} className="sheet-section">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+                  <div className="row-between mb-md">
                     <div>
-                      <span className="mono" style={{ fontWeight: 700, color: '#23415B' }}>
-                        {entry.patientId}
-                      </span>{' '}
-                      <span style={{ fontWeight: 600 }}>{entry.patientName}</span>
-                      <div style={{ fontSize: 12, color: '#707B85', marginTop: 2 }}>
+                      <span className="mono patient-id-tag">{entry.patientId}</span>{' '}
+                      <span className="text-strong">{entry.patientName}</span>
+                      <div className="text-small text-muted mt-xs">
                         {formatDateTime(entry.timestamp)} · {entry.note}
                       </div>
                     </div>
                     <Link to={`/patients/${entry.patientId}`} className="link-btn">
-                      View Patient Details
+                      View details
                     </Link>
                   </div>
 
-                  {/* Evaluation comparison */}
-                  <div className="comparison-grid" style={{ marginBottom: 12 }}>
+                  <div className="comparison-grid mb-md">
                     <div className="comparison-col">
-                      <div className="comparison-col-label">Previous Evaluation</div>
+                      <div className="comparison-col-label">Previous evaluation</div>
                       <PriorityBadge level={prevEval.priorityBucket} />
                     </div>
                     <div className="comparison-col">
-                      <div className="comparison-col-label">Current Backend Evaluation</div>
+                      <div className="comparison-col-label">Current backend evaluation</div>
                       <PriorityBadge level={currEval.priorityBucket} />
                       {currEval.priorityChanged && (
-                        <div style={{ fontSize: 11.5, color: '#A56A1D', marginTop: 4, fontWeight: 600 }}>
+                        <div className="text-small text-strong mt-xs">
                           Priority changed
                         </div>
                       )}
                     </div>
                   </div>
 
-                  {/* Previous vs Latest Vital Signs */}
-                  <div className="table-wrap" style={{ marginBottom: 12 }}>
+                  <div className="table-wrap mb-md">
                     <table className="vitals-table">
                       <thead>
                         <tr>
-                          <th>Vital Sign</th>
-                          <th>Previous Reading</th>
-                          <th>Latest Reading</th>
+                          <th>Vital sign</th>
+                          <th>Previous reading</th>
+                          <th>Latest reading</th>
                         </tr>
                       </thead>
                       <tbody>
                         {[
-                          { key: 'respiratoryRate', label: 'Respiratory Rate', unit: 'breaths/min' },
+                          { key: 'respiratoryRate', label: 'Respiratory rate', unit: 'breaths/min' },
                           { key: 'spo2', label: 'SpO2', unit: '%' },
                           { key: 'systolicBp', label: 'Systolic BP', unit: 'mmHg' },
                           { key: 'pulse', label: 'Pulse', unit: 'bpm' },
@@ -133,11 +129,11 @@ export default function MonitoringHistory() {
                         ].map((row) => (
                           <tr key={row.key}>
                             <td>{row.label}</td>
-                            <td className="tabular" style={{ color: '#707B85' }}>
-                              {displayValue(prev[row.key], row.unit)}
+                            <td className="tabular history-prev-val">
+                              {displayValue(prev[row.key], row.unit, 'Not recorded')}
                             </td>
                             <td className="vitals-value">
-                              {displayValue(latest[row.key], row.unit)}
+                              {displayValue(latest[row.key], row.unit, 'Not recorded')}
                             </td>
                           </tr>
                         ))}

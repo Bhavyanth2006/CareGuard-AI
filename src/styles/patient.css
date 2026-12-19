@@ -72,18 +72,61 @@
 }
 
 .warning-list-item.new {
-  background: var(--priority-high-bg);
-  border-left: 3px solid var(--priority-high);
+  background: var(--bg-subtle);
+  border-left: 3px solid var(--nav-bg);
 }
 
 .warning-list-item.continuing {
-  background: var(--priority-medium-bg);
-  border-left: 3px solid var(--priority-medium);
+  background: var(--bg-content);
+  border-left: 3px solid var(--border-strong);
 }
 
 .warning-list-item.resolved {
-  background: var(--priority-low-bg);
-  border-left: 3px solid var(--priority-low);
+  background: var(--bg-content);
+  border-left: 3px solid var(--border-color);
+  color: var(--text-secondary);
+}
+
+.warning-tag-new {
+  color: var(--nav-bg);
+}
+
+.warning-tag-continuing {
+  color: var(--text-primary);
+}
+
+.warning-tag-resolved {
+  color: var(--text-secondary);
+}
+
+.vital-status-recorded {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.vital-status-missing {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.patient-id-tag {
+  font-weight: 600;
+  color: var(--nav-bg);
+}
+
+.selector-reassess {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.history-prev-val {
+  color: var(--text-secondary);
+}
+
+.history-filter-label {
+  font-size: 12px;
+  color: var(--text-secondary);
 }
 
 .warning-item-title {

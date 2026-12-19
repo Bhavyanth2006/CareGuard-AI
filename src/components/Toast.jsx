@@ -19,7 +19,6 @@ export default function ToastContainer({ toasts, onDismiss }) {
             className="modal-close"
             onClick={() => onDismiss(toast.id)}
             aria-label="Dismiss notification"
-            style={{ fontSize: 15 }}
           >
             ×
           </button>

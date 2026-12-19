@@ -87,33 +87,30 @@ export default function Registration() {
   }
 
   return (
-    <div style={{ maxWidth: 820 }}>
+    <div className="page-narrow">
       <div className="page-header">
         <div>
-          <h2 className="page-title">Register Patient</h2>
+          <h2 className="page-title">Register patient</h2>
           <p className="page-subtitle">
-            Submits intake data to <span className="mono">{apiConfig.triageUrl}</span>. Missing fields are saved as UNKNOWN.
+            Submits intake data to <span className="mono">{apiConfig.triageUrl}</span>. Blank fields are saved as Not recorded.
           </p>
         </div>
       </div>
 
       {result && (
-        <div
-          className={`notice ${result.backendError ? 'notice-warning' : 'notice-success'}`}
-          style={{ marginBottom: 16 }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+        <div className={`notice ${result.backendError ? 'notice-warning' : 'notice-success'} mb-md`}>
+          <div className="row-between">
             <div>
               <strong>Patient {result.patient.id} registered.</strong>{' '}
               <PriorityBadge level={result.patient.suggestedPriority} />
               {result.backendError && (
-                <div style={{ marginTop: 4, fontSize: 12 }}>
+                <div className="text-small mt-xs">
                   Backend connection error: {result.backendError} No priority was calculated locally.
                 </div>
               )}
             </div>
             <Link to={`/patients/${result.patient.id}`} className="link-btn">
-              View Patient Details
+              View details
             </Link>
           </div>
         </div>
@@ -121,23 +118,21 @@ export default function Registration() {
 
       <form onSubmit={handleSubmit} className="content-sheet" noValidate>
         <fieldset className="sheet-section">
-          <legend className="section-heading" style={{ marginBottom: 12 }}>
-            Patient Information
-          </legend>
+          <legend className="section-heading mb-md">Patient information</legend>
           <div className="form-grid-2">
             <div>
               <label htmlFor="reg-id" className="form-label">Patient ID</label>
               <input id="reg-id" type="text" className="form-control mono" value={nextId} readOnly />
             </div>
             <div>
-              <label htmlFor="reg-name" className="form-label">Patient Name (optional)</label>
+              <label htmlFor="reg-name" className="form-label">Patient name (optional)</label>
               <input
                 id="reg-name"
                 type="text"
                 className="form-control"
                 value={form.name}
                 onChange={(e) => updateField('name', e.target.value)}
-                placeholder="Full name or walk-in label"
+                placeholder="Not recorded"
               />
             </div>
             <div>
@@ -148,7 +143,7 @@ export default function Registration() {
                 className={`form-control${errors.age ? ' has-error' : ''}`}
                 value={form.age}
                 onChange={(e) => updateField('age', e.target.value)}
-                placeholder="UNKNOWN"
+                placeholder="Not recorded"
               />
               {errors.age && <p className="field-error">{errors.age}</p>}
             </div>
@@ -160,7 +155,7 @@ export default function Registration() {
                 value={form.sex}
                 onChange={(e) => updateField('sex', e.target.value)}
               >
-                <option value="">UNKNOWN</option>
+                <option value="">Not recorded</option>
                 <option value="Female">Female</option>
                 <option value="Male">Male</option>
                 <option value="Other">Other</option>
@@ -170,13 +165,11 @@ export default function Registration() {
         </fieldset>
 
         <fieldset className="sheet-section">
-          <legend className="section-heading" style={{ marginBottom: 12 }}>
-            Complaint &amp; History
-          </legend>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <legend className="section-heading mb-md">Complaint &amp; history</legend>
+          <div className="stack-md">
             <div>
               <label htmlFor="reg-complaint" className="form-label">
-                Chief Complaint <span style={{ color: '#B93838' }}>*</span>
+                Chief complaint <span className="required-mark">*</span>
               </label>
               <input
                 id="reg-complaint"
@@ -184,53 +177,51 @@ export default function Registration() {
                 className={`form-control${errors.complaint ? ' has-error' : ''}`}
                 value={form.complaint}
                 onChange={(e) => updateField('complaint', e.target.value)}
-                placeholder="Primary reason for emergency attendance"
+                placeholder="Primary reason for attendance"
                 required
               />
               {errors.complaint && <p className="field-error">{errors.complaint}</p>}
             </div>
             <div>
-              <label htmlFor="reg-history" className="form-label">Medical History (optional)</label>
+              <label htmlFor="reg-history" className="form-label">Medical history (optional)</label>
               <textarea
                 id="reg-history"
                 rows={2}
                 className="form-control"
                 value={form.medicalHistory}
                 onChange={(e) => updateField('medicalHistory', e.target.value)}
-                placeholder="NOT AVAILABLE"
+                placeholder="Not recorded"
               />
             </div>
             <div>
-              <label htmlFor="reg-obs" className="form-label">Additional Observations (optional)</label>
+              <label htmlFor="reg-obs" className="form-label">Additional observations (optional)</label>
               <textarea
                 id="reg-obs"
                 rows={2}
                 className="form-control"
                 value={form.observations}
                 onChange={(e) => updateField('observations', e.target.value)}
-                placeholder="Arrival notes"
+                placeholder="Not recorded"
               />
             </div>
           </div>
         </fieldset>
 
         <fieldset className="sheet-section">
-          <legend className="section-heading" style={{ marginBottom: 4 }}>
-            Vital Signs (Optional at Intake)
-          </legend>
-          <p className="form-hint" style={{ marginBottom: 12 }}>
-            Blank readings are recorded as UNKNOWN and are never assumed normal.
+          <legend className="section-heading mb-xs">Vital signs (optional at intake)</legend>
+          <p className="form-hint mb-md">
+            Blank readings are saved as Not recorded and are never assumed normal.
           </p>
           <div className="form-grid-3">
             <div>
-              <label htmlFor="reg-rr" className="form-label">Respiratory Rate (breaths/min)</label>
+              <label htmlFor="reg-rr" className="form-label">Respiratory rate (breaths/min)</label>
               <input
                 id="reg-rr"
                 type="number"
                 className={`form-control${errors.respiratoryRate ? ' has-error' : ''}`}
                 value={form.respiratoryRate}
                 onChange={(e) => updateField('respiratoryRate', e.target.value)}
-                placeholder="UNKNOWN"
+                placeholder="Not recorded"
               />
               {errors.respiratoryRate && <p className="field-error">{errors.respiratoryRate}</p>}
             </div>
@@ -242,7 +233,7 @@ export default function Registration() {
                 className={`form-control${errors.spo2 ? ' has-error' : ''}`}
                 value={form.spo2}
                 onChange={(e) => updateField('spo2', e.target.value)}
-                placeholder="UNKNOWN"
+                placeholder="Not recorded"
               />
               {errors.spo2 && <p className="field-error">{errors.spo2}</p>}
             </div>
@@ -254,7 +245,7 @@ export default function Registration() {
                 className={`form-control${errors.systolicBp ? ' has-error' : ''}`}
                 value={form.systolicBp}
                 onChange={(e) => updateField('systolicBp', e.target.value)}
-                placeholder="UNKNOWN"
+                placeholder="Not recorded"
               />
               {errors.systolicBp && <p className="field-error">{errors.systolicBp}</p>}
             </div>
@@ -266,7 +257,7 @@ export default function Registration() {
                 className={`form-control${errors.pulse ? ' has-error' : ''}`}
                 value={form.pulse}
                 onChange={(e) => updateField('pulse', e.target.value)}
-                placeholder="UNKNOWN"
+                placeholder="Not recorded"
               />
               {errors.pulse && <p className="field-error">{errors.pulse}</p>}
             </div>
@@ -280,7 +271,7 @@ export default function Registration() {
               >
                 {ACVPU_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
-                    {opt.label}
+                    {opt.value === '' ? 'Not recorded' : opt.label}
                   </option>
                 ))}
               </select>
@@ -294,14 +285,14 @@ export default function Registration() {
                 className={`form-control${errors.temperature ? ' has-error' : ''}`}
                 value={form.temperature}
                 onChange={(e) => updateField('temperature', e.target.value)}
-                placeholder="UNKNOWN"
+                placeholder="Not recorded"
               />
               {errors.temperature && <p className="field-error">{errors.temperature}</p>}
             </div>
           </div>
         </fieldset>
 
-        <div className="sheet-section" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+        <div className="sheet-section row-between">
           <button
             type="button"
             className="link-btn"
@@ -315,7 +306,7 @@ export default function Registration() {
           <div className="section-actions">
             <Link to="/" className="btn btn-secondary">Cancel</Link>
             <button type="submit" className="btn btn-primary" disabled={submitting}>
-              {submitting ? 'Submitting to backend…' : 'Register & Evaluate'}
+              {submitting ? 'Submitting…' : 'Register patient'}
             </button>
           </div>
         </div>

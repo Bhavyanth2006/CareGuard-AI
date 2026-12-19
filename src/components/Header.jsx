@@ -47,7 +47,7 @@ export default function Header({ onMenuClick, activeStaff, onChangeStaff }) {
           {dateLabel} &nbsp;{timeLabel}
         </span>
         <span className="header-divider" aria-hidden="true" />
-        <label htmlFor="header-staff" className="sr-only" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)' }}>
+        <label htmlFor="header-staff" className="sr-only">
           Active staff member
         </label>
         <select

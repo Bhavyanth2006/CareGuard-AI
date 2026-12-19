@@ -75,7 +75,7 @@ export default function StaffReview() {
     e.preventDefault()
     if (!patient) return
     if (!reason.trim() || reason.trim().length < 5) {
-      setFormError('Enter a brief reason (at least 5 characters) for the audit record.')
+      setFormError('Enter a reason for change (at least 5 characters).')
       return
     }
     setFormError('')
@@ -100,13 +100,13 @@ export default function StaffReview() {
     <div>
       <div className="page-header">
         <div>
-          <h2 className="page-title">Staff Review</h2>
+          <h2 className="page-title">Override priority</h2>
           <p className="page-subtitle">
-            Confirm or override suggested priority. Final priority decisions remain under qualified staff control.
+            Confirm or override suggested priority. Staff make the final decision.
           </p>
         </div>
         <Link to="/audit" className="btn btn-secondary">
-          Audit History
+          Audit history
         </Link>
       </div>
 
@@ -118,7 +118,7 @@ export default function StaffReview() {
               className="form-control"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search Patient ID or complaint"
+              placeholder="Search patient ID or complaint"
               aria-label="Search patients for review"
             />
           </div>
@@ -138,11 +138,9 @@ export default function StaffReview() {
                     }`}
                   >
                     <div className="selector-item-top">
-                      <span className="mono" style={{ fontWeight: 700, color: '#23415B' }}>
-                        {p.id}
-                      </span>
+                      <span className="mono patient-id-tag">{p.id}</span>
                       {p.needsReassessment && (
-                        <span style={{ color: '#A56A1D', fontWeight: 600 }}>Reassess</span>
+                        <span className="selector-reassess">Reassess</span>
                       )}
                     </div>
                     <div className="selector-item-name">{p.name}</div>
@@ -160,35 +158,33 @@ export default function StaffReview() {
           ) : (
             <>
               <section className="sheet-section">
-                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+                <div className="row-between-start">
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span className="mono" style={{ fontWeight: 700, color: '#23415B' }}>
-                        {patient.id}
-                      </span>
+                    <div className="section-actions">
+                      <span className="mono patient-id-tag">{patient.id}</span>
                       <PriorityBadge level={getDisplayPriorityBucket(patient)} />
                     </div>
-                    <h3 className="section-heading" style={{ marginTop: 4 }}>{patient.name}</h3>
-                    <p style={{ fontSize: 13, marginTop: 2 }}>{patient.complaint}</p>
-                    <p style={{ fontSize: 12, color: '#707B85', marginTop: 2 }}>
-                      Age: {hasValue(patient.age) ? patient.age : 'UNKNOWN'} · Sex:{' '}
-                      {hasValue(patient.sex) ? patient.sex : 'UNKNOWN'} · Arrived{' '}
+                    <h3 className="section-heading mt-xs">{patient.name}</h3>
+                    <p className="mt-xs">{patient.complaint}</p>
+                    <p className="text-small text-muted mt-xs">
+                      Age: {hasValue(patient.age) ? patient.age : 'Not recorded'} · Sex:{' '}
+                      {hasValue(patient.sex) ? patient.sex : 'Not recorded'} · Arrived{' '}
                       {formatDateTime(patient.registeredAt)}
                     </p>
                   </div>
                   <Link to={`/patients/${patient.id}`} className="link-btn">
-                    View full record
+                    View details
                   </Link>
                 </div>
 
                 {missingVitals.length > 0 && (
-                  <div className="notice notice-warning" style={{ marginTop: 12 }}>
-                    <strong>Missing vital signs:</strong> {missingVitals.join(', ')}. Never assume missing values are normal.
+                  <div className="notice mt-md">
+                    <strong>Not recorded:</strong> {missingVitals.join(', ')}. Missing values are never assumed normal.
                   </div>
                 )}
 
                 {patient.staffOverride && (
-                  <div className="notice notice-info" style={{ marginTop: 12 }}>
+                  <div className="notice notice-info mt-md">
                     <strong>Previous staff decision:</strong>{' '}
                     {getPriorityLabel(patient.staffOverride.priority)} — “{patient.staffOverride.reason}” (
                     {patient.staffOverride.staffMember}, {formatDateTime(patient.staffOverride.timestamp)})
@@ -197,26 +193,20 @@ export default function StaffReview() {
               </section>
 
               <section className="sheet-section">
-                <h3 className="section-heading" style={{ marginBottom: 8 }}>
-                  Recorded Vital Signs
-                </h3>
+                <h3 className="section-heading mb-sm">Current vital readings</h3>
                 <VitalSigns vitals={patient.vitals} />
               </section>
 
               <form onSubmit={handleValidate} className="sheet-section" noValidate>
-                <h3 className="section-heading" style={{ marginBottom: 10 }}>
-                  Final Staff Decision
-                </h3>
+                <h3 className="section-heading mb-sm">Override priority</h3>
 
                 {formError && (
-                  <div className="notice notice-error" style={{ marginBottom: 12 }}>
-                    {formError}
-                  </div>
+                  <div className="notice notice-error mb-md">{formError}</div>
                 )}
 
-                <fieldset style={{ marginBottom: 14 }}>
+                <fieldset className="mb-md">
                   <legend className="form-label">
-                    Staff-Selected Priority <span style={{ color: '#B93838' }}>*</span>
+                    Staff-selected priority <span className="required-mark">*</span>
                   </legend>
                   <div className="radio-grid">
                     {PRIORITY_CHOICES.map((lvl) => {
@@ -243,7 +233,7 @@ export default function StaffReview() {
                 <div className="form-grid-2">
                   <div>
                     <label htmlFor="rev-staff" className="form-label">
-                      Staff Member <span style={{ color: '#B93838' }}>*</span>
+                      Staff member <span className="required-mark">*</span>
                     </label>
                     <select
                       id="rev-staff"
@@ -260,7 +250,7 @@ export default function StaffReview() {
                   </div>
                   <div>
                     <label htmlFor="rev-reason" className="form-label">
-                      Reason for Decision / Override <span style={{ color: '#B93838' }}>*</span>
+                      Reason for change <span className="required-mark">*</span>
                     </label>
                     <textarea
                       id="rev-reason"
@@ -268,15 +258,15 @@ export default function StaffReview() {
                       className="form-control"
                       value={reason}
                       onChange={(e) => setReason(e.target.value)}
-                      placeholder="Brief rationale logged to Audit History"
+                      placeholder="Brief rationale logged to Audit history"
                       required
                     />
                   </div>
                 </div>
 
-                <div style={{ marginTop: 14, display: 'flex', justifyContent: 'flex-end' }}>
+                <div className="row-end">
                   <button type="submit" className="btn btn-primary">
-                    Confirm Staff Decision
+                    Override priority
                   </button>
                 </div>
               </form>
@@ -284,15 +274,15 @@ export default function StaffReview() {
               <Modal
                 isOpen={confirmOpen}
                 onClose={() => setConfirmOpen(false)}
-                title="Confirm Staff Decision"
-                subtitle={`Appends permanently to Audit History for ${patient.id}.`}
+                title="Confirm staff decision"
+                subtitle={`Appends permanently to Audit history for ${patient.id}.`}
                 footer={
                   <>
                     <button type="button" className="btn btn-secondary" onClick={() => setConfirmOpen(false)}>
                       Cancel
                     </button>
                     <button type="button" className="btn btn-primary" onClick={handleCommit}>
-                      Confirm Staff Decision
+                      Confirm decision
                     </button>
                   </>
                 }
@@ -300,13 +290,13 @@ export default function StaffReview() {
                 <dl className="kv-list">
                   <dt>Patient</dt>
                   <dd>{patient.id} — {patient.name}</dd>
-                  <dt>Previous Priority</dt>
+                  <dt>Previous priority</dt>
                   <dd><PriorityBadge level={patient.suggestedPriority} /></dd>
-                  <dt>Staff Decision</dt>
+                  <dt>Staff decision</dt>
                   <dd><PriorityBadge level={selectedPriority} /></dd>
-                  <dt>Reason</dt>
+                  <dt>Reason for change</dt>
                   <dd>{reason}</dd>
-                  <dt>Staff Member</dt>
+                  <dt>Staff member</dt>
                   <dd>{staffMember}</dd>
                 </dl>
               </Modal>
