@@ -35,3 +35,6 @@ dist/
 # System
 .DS_Store
 Thumbs.db
+
+# Local database archive
+careguard_mongodb_database_package.zip

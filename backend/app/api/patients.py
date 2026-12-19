@@ -30,7 +30,12 @@ from ..monitoring import (
     VitalReadingSnapshot,
     evaluate_monitoring_snapshot,
 )
-from ..services import ExplanationResult, generate_ai_explanation
+from ..services import (
+    ExplanationResult,
+    PatientQuestionResponse,
+    answer_patient_question,
+    generate_ai_explanation,
+)
 from ..storage import CareGuardStore, get_store
 from ..triage import ACVPULevel, DEMO_DISCLAIMER, TriageEvaluationResponse
 
@@ -195,6 +200,24 @@ class PatientExplanationResponse(BaseModel):
     monitoring_changes: dict[str, Any] | None = None
     explanation: ExplanationResult
     disclaimer: str = DEMO_DISCLAIMER
+
+
+class PatientQuestionRequest(BaseModel):
+    """Validated staff question payload for grounded patient-specific Q&A."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    question: str = Field(..., max_length=1000)
+
+    @field_validator("question", mode="before")
+    @classmethod
+    def _strip_and_require_question(cls, value: object) -> object:
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                raise ValueError("question must not be empty")
+            return stripped
+        return value
 
 
 def _serialize_patient(
@@ -579,13 +602,30 @@ def explain_patient_evaluation(
     if patient_doc is None:
         raise PatientNotFoundError(f"Patient {patient_id} not found.")
 
-    latest_eval_doc = _get_latest_evaluation(store, patient_id)
-    if latest_eval_doc is None:
+    eval_history = store.get_monitoring_history(
+        patient_id,
+        newest_first=False,
+        limit=100,
+    )
+    if not eval_history:
         raise EvaluationNotAvailableError(
             f"No triage or monitoring evaluation exists for patient {patient_id} yet."
         )
 
+    reading_history = store.get_vital_reading_history(
+        patient_id,
+        newest_first=False,
+        limit=100,
+    )
+
+    latest_eval_doc = eval_history[-1]
+    previous_eval_doc = eval_history[-2] if len(eval_history) >= 2 else None
     evaluation = storage_eval_to_triage_response(patient_doc, latest_eval_doc)
+    previous_evaluation = (
+        storage_eval_to_triage_response(patient_doc, previous_eval_doc)
+        if previous_eval_doc is not None
+        else None
+    )
     context = patient_doc_to_context(patient_doc)
     monitoring_changes = latest_eval_doc.get("monitoring_changes")
 
@@ -596,6 +636,13 @@ def explain_patient_evaluation(
         change_summary=(
             dict(monitoring_changes) if isinstance(monitoring_changes, dict) else None
         ),
+        previous_evaluation=(
+            previous_evaluation.model_copy(deep=True)
+            if previous_evaluation is not None
+            else None
+        ),
+        reading_history=reading_history,
+        evaluation_history=eval_history,
     )
 
     return PatientExplanationResponse(
@@ -605,4 +652,51 @@ def explain_patient_evaluation(
         evaluation=evaluation,
         monitoring_changes=monitoring_changes,
         explanation=explanation_result,
+    )
+
+
+@router.post(
+    "/{patient_id}/ask",
+    response_model=PatientQuestionResponse,
+    summary="Ask a question grounded strictly in a patient's supplied record",
+)
+def ask_patient_question(
+    patient_id: str,
+    payload: PatientQuestionRequest,
+    store: CareGuardStore = Depends(get_store),
+) -> PatientQuestionResponse:
+    """Answer a staff question via Gemini without modifying patient data or priorities."""
+    patient_doc = store.get_patient_by_id(patient_id)
+    if patient_doc is None:
+        raise PatientNotFoundError(f"Patient {patient_id} not found.")
+
+    eval_history = store.get_monitoring_history(
+        patient_id,
+        newest_first=False,
+        limit=100,
+    )
+    if not eval_history:
+        raise EvaluationNotAvailableError(
+            f"No triage or monitoring evaluation exists for patient {patient_id} yet."
+        )
+
+    reading_history = store.get_vital_reading_history(
+        patient_id,
+        newest_first=False,
+        limit=100,
+    )
+    latest_eval_doc = eval_history[-1]
+    evaluation = storage_eval_to_triage_response(patient_doc, latest_eval_doc)
+    context = patient_doc_to_context(patient_doc)
+    monitoring_changes = latest_eval_doc.get("monitoring_changes")
+
+    return answer_patient_question(
+        question=payload.question,
+        patient_context=context.model_copy(deep=True),
+        evaluation=evaluation.model_copy(deep=True),
+        change_summary=(
+            dict(monitoring_changes) if isinstance(monitoring_changes, dict) else None
+        ),
+        reading_history=reading_history,
+        evaluation_history=eval_history,
     )

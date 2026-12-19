@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useTriage } from '../context/TriageContext'
 import { getPatientEvaluations, getPatientReadings, normalizeBackendPriority } from '../services/api'
 import PriorityBadge from '../components/PriorityBadge'
+import VitalTrendChart from '../components/VitalTrendChart'
 import WarningList from '../components/WarningList'
 import { displayValue } from '../utils/patientData'
 import { formatDateTime } from '../utils/formatters'
@@ -124,6 +125,13 @@ export default function MonitoringHistory() {
           <div className="empty-state">Loading reading and evaluation history from backend…</div>
         ) : patientFilter !== 'all' ? (
           <>
+            <section className="sheet-section" aria-labelledby="vital-trends-heading">
+              <h3 id="vital-trends-heading" className="section-heading mb-sm">
+                Vital trends ({patientFilter})
+              </h3>
+              <VitalTrendChart readings={backendReadings} patientId={patientFilter} />
+            </section>
+
             <section className="sheet-section">
               <h3 className="section-heading mb-sm">Vital reading history ({backendReadings.length})</h3>
               {backendReadings.length === 0 ? (
