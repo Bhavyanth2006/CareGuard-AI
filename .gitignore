@@ -1,4 +1,4 @@
-﻿# Python
+# Python
 __pycache__/
 *.py[cod]
 .venv/
@@ -24,6 +24,13 @@ htmlcov/
 *.db
 *.sqlite
 *.sqlite3
+
+# Frontend
+node_modules/
+dist/
+
+# Logs
+*.log
 
 # System
 .DS_Store
