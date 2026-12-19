@@ -17,18 +17,24 @@ export default function PatientDetails() {
   const { patientId } = useParams()
   const { patients } = useTriage()
   const [aiStatus, setAiStatus] = useState(null)
+  const [aiLoading, setAiLoading] = useState(false)
 
   const patient = patients.find((p) => p.id === patientId)
 
   useEffect(() => {
     let active = true
-    fetchAiExplanation({ patientId }).then((res) => {
-      if (active) setAiStatus(res)
-    })
+    setAiLoading(true)
+    fetchAiExplanation({ patientId })
+      .then((res) => {
+        if (active) setAiStatus(res)
+      })
+      .finally(() => {
+        if (active) setAiLoading(false)
+      })
     return () => {
       active = false
     }
-  }, [patientId])
+  }, [patientId, patient?.lastUpdated])
 
   if (!patient) {
     return (
@@ -185,7 +191,11 @@ export default function PatientDetails() {
 
           {!isBackendSource && (
             <div className="notice notice-info mb-md">
-              {patient.evaluationSource === 'pending_backend' ? (
+              {patient.evaluationSource === 'unevaluated' ? (
+                <>
+                  <strong>Not yet evaluated:</strong> Submit vital readings via Record vitals to generate a deterministic backend evaluation. Unevaluated patients are never marked LOW.
+                </>
+              ) : patient.evaluationSource === 'pending_backend' ? (
                 <>
                   <strong>Backend evaluation not recorded:</strong>{' '}
                   {patient.backendError || 'No backend evaluation has been received yet.'}
@@ -267,17 +277,41 @@ export default function PatientDetails() {
         <section className="sheet-section" aria-labelledby="sec-ai">
           <div className="row-between mb-sm">
             <h3 id="sec-ai" className="section-heading">
-              8. AI explanation (clinical summary)
+              8. AI explanation (software-generated summary)
             </h3>
             <span className="text-small text-muted">
-              {aiStatus?.available ? 'Available' : 'Not recorded'}
+              {aiLoading
+                ? 'Loading…'
+                : aiStatus?.available
+                ? aiStatus.status === 'gemini'
+                  ? 'AI-generated (Gemini)'
+                  : 'Deterministic fallback'
+                : aiStatus?.status === 'http_409'
+                ? 'No evaluation yet'
+                : 'Unavailable'}
             </span>
           </div>
 
-          <p className="text-small text-muted">
-            {aiStatus?.message ||
-              'Backend AI clinical summary endpoint is currently unavailable. No summary has been generated.'}
-          </p>
+          {aiLoading ? (
+            <p className="text-small text-muted">Fetching explanation from backend…</p>
+          ) : aiStatus?.available ? (
+            <>
+              <p className="mb-sm">{aiStatus.message}</p>
+              {aiStatus.data?.explanation?.fallback_reason && (
+                <p className="text-small text-muted mb-xs">
+                  Fallback reason: {aiStatus.data.explanation.fallback_reason}
+                </p>
+              )}
+              {aiStatus.data?.disclaimer && (
+                <p className="text-small text-muted">{aiStatus.data.disclaimer}</p>
+              )}
+            </>
+          ) : (
+            <p className="text-small text-muted">
+              {aiStatus?.message ||
+                'No explanation available yet. Submit vital readings to evaluate this patient first.'}
+            </p>
+          )}
         </section>
       </div>
     </div>

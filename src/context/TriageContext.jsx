@@ -4,9 +4,12 @@ import {
   generateInitialAuditHistory,
 } from '../data/mockPatients'
 import {
-  evaluateMonitoring,
-  evaluateTriage,
+  createPatient,
+  listPatients,
   normalizeBackendPriority,
+  normalizeMonitoringResponse,
+  normalizePriorityOrUnevaluated,
+  submitPatientReading,
 } from '../services/api'
 import {
   getDisplayPriorityBucket,
@@ -82,29 +85,121 @@ function extractBackendEvaluation(raw) {
   }
 }
 
-export function TriageProvider({ children }) {
-  const [patients, setPatients] = useState(() => {
-    const saved = loadPatients()
-    if (Array.isArray(saved) && saved.length > 0) {
-      return saved.map(normalizePatientRecord)
-    }
-    const initial = generateDemoPatients().map((p) =>
-      normalizePatientRecord({
-        ...p,
-        evaluationSource: 'local_fixture',
-      })
-    )
-    savePatients(initial)
-    return initial
+function mapAcvpuWordToCode(raw) {
+  if (!hasValue(raw)) return ''
+  const upper = String(raw).trim().toUpperCase()
+  const map = {
+    ALERT: 'A',
+    CONFUSION: 'C',
+    VOICE: 'V',
+    PAIN: 'P',
+    UNRESPONSIVE: 'U',
+  }
+  return map[upper] || upper
+}
+
+function mapVitalsFromBackend(rawVitals) {
+  const v = rawVitals && typeof rawVitals === 'object' ? rawVitals : {}
+  return {
+    respiratoryRate: hasValue(v.respiratory_rate) ? Number(v.respiratory_rate) : '',
+    spo2: hasValue(v.spo2) ? Number(v.spo2) : '',
+    systolicBp: hasValue(v.systolic_bp) ? Number(v.systolic_bp) : '',
+    bloodPressure: '',
+    pulse: hasValue(v.pulse) ? Number(v.pulse) : '',
+    acvpu: mapAcvpuWordToCode(v.acvpu),
+    temperature: hasValue(v.temperature) ? Number(v.temperature) : '',
+  }
+}
+
+function mapStoredEvalToUi(evalDoc) {
+  if (!evalDoc || typeof evalDoc !== 'object') return null
+  const rawPriority = evalDoc.suggested_priority ?? null
+  const changes =
+    evalDoc.monitoring_changes && typeof evalDoc.monitoring_changes === 'object'
+      ? evalDoc.monitoring_changes
+      : null
+  const reasons = Array.isArray(evalDoc.evaluation_reasons) ? evalDoc.evaluation_reasons : []
+  const warnings = Array.isArray(evalDoc.warning_indicators) ? evalDoc.warning_indicators : []
+  return {
+    raw: evalDoc,
+    suggestedPriority: rawPriority,
+    priorityBucket: normalizePriorityOrUnevaluated(rawPriority),
+    explanation: reasons[0] || changes?.summary || null,
+    warnings,
+    newWarnings: Array.isArray(changes?.newly_triggered_warnings)
+      ? changes.newly_triggered_warnings
+      : [],
+    continuingWarnings: Array.isArray(changes?.remaining_active_warnings)
+      ? changes.remaining_active_warnings
+      : [],
+    resolvedWarnings: Array.isArray(changes?.warnings_no_longer_triggered)
+      ? changes.warnings_no_longer_triggered
+      : [],
+    missingFields: [],
+    priorityChanged: Boolean(changes?.priority_changed),
+    changeSummary: changes,
+    evaluatedAt: evalDoc.evaluated_at || null,
+  }
+}
+
+function mapBackendPatientToUi(doc, existingLocal = null) {
+  const latestEvalDoc = doc.latest_evaluation || null
+  const mappedEval = mapStoredEvalToUi(latestEvalDoc)
+  const rawVitalsSource =
+    latestEvalDoc?.vital_snapshot && Object.keys(latestEvalDoc.vital_snapshot).length > 0
+      ? latestEvalDoc.vital_snapshot
+      : doc.initial_vitals
+  const vitals = mapVitalsFromBackend(rawVitalsSource)
+  const missingVitals = getMissingVitalNames(vitals)
+  const hasEval = Boolean(mappedEval && mappedEval.suggestedPriority !== null)
+  const syntheticName = doc.source_metadata?.full_name_synthetic
+
+  return normalizePatientRecord({
+    id: doc.patient_id,
+    name: syntheticName || doc.patient_id,
+    age: hasValue(doc.age) ? Number(doc.age) : '',
+    sex: hasValue(doc.sex) ? doc.sex : '',
+    complaint: hasValue(doc.chief_complaint) ? doc.chief_complaint : '',
+    medicalHistory: hasValue(doc.medical_history) ? doc.medical_history : '',
+    observations: '',
+    vitals,
+    registeredAt: doc.arrival_time || doc.created_at || new Date().toISOString(),
+    lastUpdated:
+      latestEvalDoc?.evaluated_at || doc.updated_at || doc.arrival_time || new Date().toISOString(),
+    readingsHistory: existingLocal?.readingsHistory || [],
+    monitoringHistory: existingLocal?.monitoringHistory || [],
+    backendEvaluation: mappedEval,
+    backendSuggestedPriority: hasEval ? mappedEval.suggestedPriority : null,
+    evaluationSource: hasEval ? 'backend' : 'unevaluated',
+    backendError: null,
+    suggestedPriority: hasEval ? normalizeBackendPriority(mappedEval.suggestedPriority) : null,
+    suggestionExplanation: hasEval
+      ? mappedEval.explanation || 'Evaluated by CareGuard backend.'
+      : 'Not yet evaluated by the backend. Submit vital readings to generate an evaluation.',
+    suggestionFactors: [],
+    missingVitals,
+    missingFields: missingVitals,
+    needsReassessment: Boolean(
+      existingLocal?.needsReassessment || mappedEval?.priorityChanged
+    ),
+    reassessmentAlert: null,
+    staffOverride: existingLocal?.staffOverride || null,
+    staffReviewStatus: existingLocal?.staffReviewStatus || 'Awaiting Staff Review',
+    lastAcknowledgedAlertSig: existingLocal?.lastAcknowledgedAlertSig || null,
+    sourceMetadata: doc.source_metadata || {},
   })
+}
+
+export function TriageProvider({ children }) {
+  const [patients, setPatients] = useState([])
+  const [patientsLoading, setPatientsLoading] = useState(true)
+  const [backendError, setBackendError] = useState(null)
+  const [backendConnected, setBackendConnected] = useState(false)
 
   const [auditHistory, setAuditHistory] = useState(() => {
     const saved = loadAuditHistory()
     if (Array.isArray(saved)) return saved
-    const initialPatients = loadPatients() || generateDemoPatients()
-    const seeded = generateInitialAuditHistory(initialPatients)
-    saveAuditHistory(seeded)
-    return seeded
+    return []
   })
 
   const [activeStaff, setActiveStaff] = useState(() => loadActiveStaff())
@@ -113,6 +208,35 @@ export function TriageProvider({ children }) {
   const [alertModalOpen, setAlertModalOpen] = useState(false)
   const [muted, setMuted] = useState(false)
   const [nowTick, setNowTick] = useState(() => Date.now())
+
+  const refreshPatients = useCallback(async () => {
+    setPatientsLoading(true)
+    setBackendError(null)
+    try {
+      const response = await listPatients({ limit: 200, offset: 0 })
+      const items = Array.isArray(response?.items) ? response.items : []
+      setPatients((prev) => {
+        const localById = new Map(prev.map((p) => [p.id, p]))
+        const savedLocal = loadPatients()
+        if (Array.isArray(savedLocal)) {
+          savedLocal.forEach((p) => {
+            if (!localById.has(p.id)) localById.set(p.id, p)
+          })
+        }
+        return items.map((doc) => mapBackendPatientToUi(doc, localById.get(doc.patient_id) || null))
+      })
+      setBackendConnected(true)
+    } catch (err) {
+      setBackendConnected(false)
+      setBackendError(err.message)
+    } finally {
+      setPatientsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    refreshPatients()
+  }, [refreshPatients])
 
   useEffect(() => {
     const hasSnoozed = alerts.some((a) => a.snoozedUntil && a.snoozedUntil > Date.now())
@@ -204,118 +328,67 @@ export function TriageProvider({ children }) {
   }, [patients])
 
   /**
-   * Register a patient record. Attempts backend triage evaluation via
-   * POST /api/triage/evaluate. If the backend is unavailable, saves the
-   * intake record honestly as "Insufficient Data / Backend Pending" — NEVER
-   * calculates a clinical priority in React.
+   * Register a patient directly via POST /api/patients.
+   * Uses the backend-returned patient_id and response as the single source of truth.
    */
   const registerPatient = useCallback(
     async (payload) => {
-      const now = new Date().toISOString()
-      const newId = payload.id || generateNextPatientId()
-
-      const vitals = {
-        respiratoryRate: hasValue(payload.respiratoryRate) ? Number(payload.respiratoryRate) : '',
-        spo2: hasValue(payload.spo2) ? Number(payload.spo2) : '',
-        systolicBp: hasValue(payload.systolicBp) ? Number(payload.systolicBp) : '',
-        bloodPressure: hasValue(payload.bloodPressure) ? String(payload.bloodPressure).trim() : '',
-        pulse: hasValue(payload.pulse) ? Number(payload.pulse) : '',
-        acvpu: hasValue(payload.acvpu) ? String(payload.acvpu).toUpperCase() : '',
-        temperature: hasValue(payload.temperature) ? Number(payload.temperature) : '',
+      const vitalsEntered = {
+        respiratory_rate: hasValue(payload.respiratoryRate) ? Number(payload.respiratoryRate) : null,
+        spo2: hasValue(payload.spo2) ? Number(payload.spo2) : null,
+        systolic_bp: hasValue(payload.systolicBp) ? Number(payload.systolicBp) : null,
+        pulse: hasValue(payload.pulse) ? Number(payload.pulse) : null,
+        acvpu: hasValue(payload.acvpu) ? String(payload.acvpu).trim().toUpperCase() : null,
+        temperature: hasValue(payload.temperature) ? Number(payload.temperature) : null,
       }
+      const hasAnyVital = Object.values(vitalsEntered).some((v) => v !== null)
 
       const apiPayload = {
-        patient_id: newId,
         age: hasValue(payload.age) ? Number(payload.age) : null,
         sex: hasValue(payload.sex) ? payload.sex : null,
         chief_complaint: payload.complaint.trim(),
         medical_history: hasValue(payload.medicalHistory) ? payload.medicalHistory.trim() : null,
-        vitals: {
-          respiratory_rate: vitals.respiratoryRate === '' ? null : vitals.respiratoryRate,
-          spo2: vitals.spo2 === '' ? null : vitals.spo2,
-          systolic_bp: vitals.systolicBp === '' ? null : vitals.systolicBp,
-          pulse: vitals.pulse === '' ? null : vitals.pulse,
-          acvpu: vitals.acvpu === '' ? null : vitals.acvpu,
-          temperature: vitals.temperature === '' ? null : vitals.temperature,
-        },
+        initial_vitals: hasAnyVital ? vitalsEntered : null,
       }
-
-      let backendEvaluation = null
-      let apiError = null
 
       try {
-        const raw = await evaluateTriage(apiPayload)
-        backendEvaluation = extractBackendEvaluation(raw)
-      } catch (err) {
-        apiError = err.message
-      }
+        const createdDoc = await createPatient(apiPayload)
+        const created = mapBackendPatientToUi(createdDoc, null)
+        setPatients((prev) => [created, ...prev.filter((p) => p.id !== created.id)])
+        setBackendConnected(true)
+        setBackendError(null)
 
-      const missingVitals = getMissingVitalNames(vitals)
-
-      const created = normalizePatientRecord({
-        id: newId,
-        name: payload.name.trim() || newId,
-        age: hasValue(payload.age) ? Number(payload.age) : '',
-        sex: hasValue(payload.sex) ? payload.sex : '',
-        complaint: payload.complaint.trim(),
-        medicalHistory: hasValue(payload.medicalHistory) ? payload.medicalHistory.trim() : '',
-        observations: hasValue(payload.observations) ? payload.observations.trim() : '',
-        vitals,
-        registeredAt: now,
-        lastUpdated: now,
-        readingsHistory: [
-          {
-            timestamp: now,
-            ...vitals,
-            note: 'Initial registration reading',
-          },
-        ],
-        monitoringHistory: [],
-        backendEvaluation,
-        evaluationSource: backendEvaluation ? 'backend' : 'pending_backend',
-        backendError: apiError,
-        suggestedPriority: backendEvaluation ? backendEvaluation.priorityBucket : 'insufficient',
-        suggestionExplanation: backendEvaluation?.explanation || (
-          apiError
-            ? 'Pending backend evaluation — backend API could not be reached. Priority has not been calculated locally.'
-            : 'Awaiting backend evaluation.'
-        ),
-        suggestionFactors: [],
-        missingVitals,
-        missingFields: missingVitals,
-        needsReassessment: Boolean(apiError),
-        reassessmentAlert: null,
-        staffOverride: null,
-        staffReviewStatus: 'Awaiting Staff Review',
-      })
-
-      setPatients((prev) => [created, ...prev])
-
-      if (apiError) {
-        pushToast({
-          type: 'warning',
-          title: `Patient ${newId} saved without evaluation`,
-          message: 'Backend triage API is unreachable. Marked as Pending / Insufficient Data.',
-          duration: 6000,
-        })
-      } else {
         pushToast({
           type: 'success',
-          title: `Patient ${newId} evaluated`,
-          message: `Backend returned: ${getPriorityLabel(created.suggestedPriority)}.`,
+          title: `Patient ${created.id} registered`,
+          message: created.suggestedPriority
+            ? `Backend returned: ${getPriorityLabel(created.suggestedPriority)}.`
+            : 'Saved as unevaluated (no vital readings supplied).',
         })
-      }
 
-      return { patient: created, backendError: apiError }
+        return { patient: created, backendError: null }
+      } catch (err) {
+        pushToast({
+          type: 'error',
+          title: 'Registration failed',
+          message: err.message,
+          duration: 6000,
+        })
+        return {
+          patient: {
+            id: 'not-created',
+            suggestedPriority: 'insufficient',
+          },
+          backendError: err.message,
+        }
+      }
     },
-    [generateNextPatientId, pushToast]
+    [pushToast]
   )
 
   /**
-   * Submit updated monitoring readings to POST /api/monitoring/evaluate.
-   * Uses the backend response strictly as source of truth.
-   * Throws an error honestly when the backend is unavailable — never fakes
-   * warnings or clinical priorities.
+   * Submit a new vital-sign snapshot to POST /api/patients/{patient_id}/readings.
+   * Never silently carries forward previous vital readings for omitted fields.
    */
   const submitMonitoringReading = useCallback(
     async (patientId, newVitalsRaw, note = '') => {
@@ -324,61 +397,73 @@ export function TriageProvider({ children }) {
         throw new Error(`Patient ${patientId} not found.`)
       }
 
-      const nextVitals = {
-        respiratoryRate: hasValue(newVitalsRaw.respiratoryRate) ? Number(newVitalsRaw.respiratoryRate) : null,
-        spo2: hasValue(newVitalsRaw.spo2) ? Number(newVitalsRaw.spo2) : null,
-        systolicBp: hasValue(newVitalsRaw.systolicBp) ? Number(newVitalsRaw.systolicBp) : null,
-        pulse: hasValue(newVitalsRaw.pulse) ? Number(newVitalsRaw.pulse) : null,
-        acvpu: hasValue(newVitalsRaw.acvpu) ? String(newVitalsRaw.acvpu).toUpperCase() : null,
-        temperature: hasValue(newVitalsRaw.temperature) ? Number(newVitalsRaw.temperature) : null,
+      const snapshotPayload = {}
+      if (hasValue(newVitalsRaw.respiratoryRate)) {
+        snapshotPayload.respiratory_rate = Number(newVitalsRaw.respiratoryRate)
+      }
+      if (hasValue(newVitalsRaw.spo2)) {
+        snapshotPayload.spo2 = Number(newVitalsRaw.spo2)
+      }
+      if (hasValue(newVitalsRaw.systolicBp)) {
+        snapshotPayload.systolic_bp = Number(newVitalsRaw.systolicBp)
+      }
+      if (hasValue(newVitalsRaw.pulse)) {
+        snapshotPayload.pulse = Number(newVitalsRaw.pulse)
+      }
+      if (hasValue(newVitalsRaw.acvpu)) {
+        snapshotPayload.acvpu = String(newVitalsRaw.acvpu).trim().toUpperCase()
+      }
+      if (hasValue(newVitalsRaw.temperature)) {
+        snapshotPayload.temperature = Number(newVitalsRaw.temperature)
       }
 
-      const apiPayload = {
-        patient_id: target.id,
-        previous_vitals: {
-          respiratory_rate: hasValue(target.vitals.respiratoryRate) ? Number(target.vitals.respiratoryRate) : null,
-          spo2: hasValue(target.vitals.spo2) ? Number(target.vitals.spo2) : null,
-          systolic_bp: hasValue(target.vitals.systolicBp) ? Number(target.vitals.systolicBp) : null,
-          pulse: hasValue(target.vitals.pulse) ? Number(target.vitals.pulse) : null,
-          acvpu: hasValue(target.vitals.acvpu) ? target.vitals.acvpu : null,
-          temperature: hasValue(target.vitals.temperature) ? Number(target.vitals.temperature) : null,
-        },
-        current_vitals: {
-          respiratory_rate: nextVitals.respiratoryRate,
-          spo2: nextVitals.spo2,
-          systolic_bp: nextVitals.systolicBp,
-          pulse: nextVitals.pulse,
-          acvpu: nextVitals.acvpu,
-          temperature: nextVitals.temperature,
-        },
-        previous_evaluation: target.backendEvaluation?.raw || null,
-        note: note.trim() || null,
+      const rawResponse = await submitPatientReading(patientId, snapshotPayload)
+      const normalized = normalizeMonitoringResponse(rawResponse)
+      const latestEval = normalized.latestEvaluation
+      const now = normalized.snapshotRecordedAt || latestEval?.evaluatedAt || new Date().toISOString()
+
+      // Strictly reflect ONLY the readings submitted in this snapshot (missing stays '').
+      const snapshotVitalsUi = {
+        respiratoryRate: snapshotPayload.respiratory_rate ?? '',
+        spo2: snapshotPayload.spo2 ?? '',
+        systolicBp: snapshotPayload.systolic_bp ?? '',
+        bloodPressure: '',
+        pulse: snapshotPayload.pulse ?? '',
+        acvpu: snapshotPayload.acvpu ?? '',
+        temperature: snapshotPayload.temperature ?? '',
       }
 
-      // Throws on network error, timeout, or non-2xx HTTP status — honest failure!
-      const rawResponse = await evaluateMonitoring(apiPayload)
-      const evaluation = extractBackendEvaluation(rawResponse)
-      const now = evaluation?.evaluatedAt || new Date().toISOString()
+      const displayBucket = normalizeBackendPriority(latestEval?.priorityIndicator)
+
+      const evaluation = {
+        raw: rawResponse,
+        suggestedPriority: latestEval?.priorityIndicator ?? null,
+        priorityBucket: displayBucket,
+        explanation: latestEval?.explanation || normalized.summary || null,
+        warnings: latestEval?.triggeredWarnings || [],
+        newWarnings: normalized.newWarnings,
+        continuingWarnings: normalized.continuingWarnings,
+        resolvedWarnings: normalized.resolvedWarnings,
+        missingFields: latestEval?.missingInformation || [],
+        priorityChanged: normalized.priorityChanged,
+        changeSummary: normalized.changeSummary,
+        summary: normalized.summary,
+        evaluatedAt: latestEval?.evaluatedAt || now,
+        disclaimer: normalized.disclaimer,
+      }
 
       const historyEntry = {
         id: `MON-${Date.now().toString().slice(-6)}`,
         timestamp: now,
         previousVitals: { ...target.vitals },
-        latestVitals: {
-          respiratoryRate: nextVitals.respiratoryRate ?? '',
-          spo2: nextVitals.spo2 ?? '',
-          systolicBp: nextVitals.systolicBp ?? '',
-          pulse: nextVitals.pulse ?? '',
-          acvpu: nextVitals.acvpu ?? '',
-          temperature: nextVitals.temperature ?? '',
-        },
+        latestVitals: snapshotVitalsUi,
         previousEvaluation: target.backendEvaluation || {
-          priorityBucket: getDisplayPriorityBucket(target),
-          suggestedPriority: target.suggestedPriority || null,
+          priorityBucket: normalizePriorityOrUnevaluated(target.backendSuggestedPriority),
+          suggestedPriority: target.backendSuggestedPriority ?? null,
           warnings: [],
         },
         currentEvaluation: evaluation,
-        note: note.trim() || 'Monitoring reading submitted',
+        note: note.trim() || 'Backend monitoring reading submitted',
         source: 'backend',
       }
 
@@ -386,21 +471,11 @@ export function TriageProvider({ children }) {
         prev.map((patient) => {
           if (patient.id !== patientId) return patient
 
-          const mergedVitals = {
-            ...patient.vitals,
-            respiratoryRate: nextVitals.respiratoryRate ?? patient.vitals.respiratoryRate,
-            spo2: nextVitals.spo2 ?? patient.vitals.spo2,
-            systolicBp: nextVitals.systolicBp ?? patient.vitals.systolicBp,
-            pulse: nextVitals.pulse ?? patient.vitals.pulse,
-            acvpu: nextVitals.acvpu ?? patient.vitals.acvpu,
-            temperature: nextVitals.temperature ?? patient.vitals.temperature,
-          }
-
           const hasOverride = Boolean(patient.staffOverride)
           const prevBucket = getDisplayPriorityBucket(patient)
-          const escalatedToHigh = prevBucket !== 'high' && evaluation.priorityBucket === 'high'
-          const breaches = evaluateCriticalLimits(patient.vitals, mergedVitals)
-          const signature = `${evaluation.priorityBucket}|${breaches.map((b) => `${b.key}:${b.latest}`).join(',')}`
+          const escalatedToHigh = prevBucket !== 'high' && displayBucket === 'high'
+          const breaches = evaluateCriticalLimits(patient.vitals, snapshotVitalsUi)
+          const signature = `${displayBucket}|${breaches.map((b) => `${b.key}:${b.latest}`).join(',')}`
 
           if ((escalatedToHigh || breaches.length > 0) && patient.lastAcknowledgedAlertSig !== signature) {
             enqueueAlert({
@@ -411,7 +486,7 @@ export function TriageProvider({ children }) {
               complaint: patient.complaint,
               changes: breaches.map((b) => b.text),
               previousPriority: prevBucket,
-              newPriority: evaluation.priorityBucket,
+              newPriority: displayBucket,
               staffOverridePriority: patient.staffOverride?.priority || null,
               readingTime: now,
               signature,
@@ -420,17 +495,18 @@ export function TriageProvider({ children }) {
             })
           }
 
-          // Never silently overwrite a confirmed staff decision!
+          // Preserve staffOverride; do NOT silently carry forward previous vital values.
           return normalizePatientRecord({
             ...patient,
-            vitals: mergedVitals,
+            vitals: snapshotVitalsUi,
             lastUpdated: now,
             backendEvaluation: evaluation,
+            backendSuggestedPriority: latestEval?.priorityIndicator ?? null,
             evaluationSource: 'backend',
             backendError: null,
-            suggestedPriority: evaluation.priorityBucket,
+            suggestedPriority: displayBucket,
             suggestionExplanation: evaluation.explanation || patient.suggestionExplanation,
-            missingVitals: getMissingVitalNames(mergedVitals),
+            missingVitals: getMissingVitalNames(snapshotVitalsUi),
             needsReassessment:
               evaluation.priorityChanged ||
               evaluation.newWarnings.length > 0 ||
@@ -440,8 +516,8 @@ export function TriageProvider({ children }) {
               ...(patient.readingsHistory || []),
               {
                 timestamp: now,
-                ...mergedVitals,
-                note: note.trim() || 'Backend monitoring evaluation',
+                ...snapshotVitalsUi,
+                note: note.trim() || 'Backend monitoring reading submitted',
               },
             ].slice(-20),
           })
@@ -451,7 +527,7 @@ export function TriageProvider({ children }) {
       pushToast({
         type: evaluation.newWarnings.length > 0 ? 'warning' : 'success',
         title: `Monitoring updated: ${patientId}`,
-        message: `Backend returned ${getPriorityLabel(evaluation.priorityBucket)}.`,
+        message: `Backend returned ${getPriorityLabel(displayBucket)}.`,
       })
 
       return { evaluation, historyEntry }
@@ -706,6 +782,10 @@ export function TriageProvider({ children }) {
 
   const value = {
     patients,
+    patientsLoading,
+    backendError,
+    backendConnected,
+    refreshPatients,
     sortedPatients,
     auditHistory,
     recentMonitoringActivity,

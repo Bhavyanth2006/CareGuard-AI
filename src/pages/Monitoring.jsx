@@ -60,17 +60,10 @@ export default function Monitoring() {
     [sortedPatients, selectedId]
   )
 
+  // Always start the new-reading form BLANK — never prefill stale previous vitals.
   useEffect(() => {
     if (!patient) return
-    setForm({
-      respiratoryRate: hasValue(patient.vitals.respiratoryRate) ? String(patient.vitals.respiratoryRate) : '',
-      spo2: hasValue(patient.vitals.spo2) ? String(patient.vitals.spo2) : '',
-      systolicBp: hasValue(patient.vitals.systolicBp) ? String(patient.vitals.systolicBp) : '',
-      pulse: hasValue(patient.vitals.pulse) ? String(patient.vitals.pulse) : '',
-      acvpu: hasValue(patient.vitals.acvpu) ? String(patient.vitals.acvpu) : '',
-      temperature: hasValue(patient.vitals.temperature) ? String(patient.vitals.temperature) : '',
-      note: '',
-    })
+    setForm(EMPTY_FORM)
     setFieldErrors({})
     setFormError('')
     setApiError('')
@@ -130,7 +123,7 @@ export default function Monitoring() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!patient || !validate()) return
+    if (submitting || !patient || !validate()) return
 
     setFormError('')
     setApiError('')
@@ -139,7 +132,7 @@ export default function Monitoring() {
     try {
       const result = await submitMonitoringReading(patient.id, form, form.note)
       setLatestResult(result)
-      setForm((prev) => ({ ...prev, note: '' }))
+      setForm(EMPTY_FORM)
     } catch (err) {
       setApiError(err.message)
       setLatestResult(null)
@@ -154,7 +147,11 @@ export default function Monitoring() {
         <div>
           <h2 className="page-title">Record vitals</h2>
           <p className="page-subtitle">
-            Submit updated vital readings to <span className="mono">{apiConfig.monitoringUrl}</span> for backend evaluation.
+            Submit new vital readings to{' '}
+            <span className="mono">
+              {patient ? `${apiConfig.patientsUrl}/${patient.id}/readings` : `${apiConfig.patientsUrl}/{patient_id}/readings`}
+            </span>{' '}
+            for deterministic backend evaluation.
           </p>
         </div>
         <Link to={patient ? `/monitoring-history?patient=${patient.id}` : '/monitoring-history'} className="btn btn-secondary">
@@ -243,14 +240,14 @@ export default function Monitoring() {
               </section>
 
               <section className="sheet-section">
-                <h3 className="section-heading mb-sm">Current vital readings</h3>
+                <h3 className="section-heading mb-sm">Previous vital readings (reference only)</h3>
                 <VitalSigns vitals={patient.vitals} />
               </section>
 
               <form onSubmit={handleSubmit} className="sheet-section" noValidate>
-                <h3 className="section-heading mb-xs">Record vitals</h3>
+                <h3 className="section-heading mb-xs">Record new vitals</h3>
                 <p className="form-hint mb-md">
-                  Leave unmeasured fields blank. Priority and warning evaluation are returned by the backend API.
+                  Enter only freshly measured values. Leave unmeasured fields blank — they remain UNKNOWN and previous values are never carried forward automatically.
                 </p>
 
                 {formError && (
