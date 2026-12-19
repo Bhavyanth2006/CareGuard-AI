@@ -4,6 +4,7 @@ anyio==4.16.0
 click==8.5.1
 dnspython==2.9.2
 fastapi==0.168.3
+google-genai==3.12.0
 h11==0.16.0
 idna==3.22
 opentelemetry-api==1.46.2

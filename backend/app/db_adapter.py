@@ -13,7 +13,16 @@ from datetime import datetime, timezone
 from typing import Any
 
 from .monitoring import MonitoringEvaluationResponse, PatientContext, VitalReadingSnapshot
-from .triage import ACVPULevel, PatientTriageInput
+from .triage import (
+    DEMO_DISCLAIMER,
+    ACVPULevel,
+    ParameterStatus,
+    PatientTriageInput,
+    PriorityIndicator,
+    TriageEvaluationResponse,
+    evaluate_patient,
+)
+from .triage.rules import VITAL_PARAMETER_LABELS
 
 ACVPU_WORD_TO_ENUM: dict[str, ACVPULevel] = {
     "ALERT": ACVPULevel.A,
@@ -190,3 +199,43 @@ def monitoring_response_to_storage_kwargs(
         "monitoring_changes": response.change_summary.model_dump(mode="json"),
         "evaluated_at": format_utc_iso(latest.evaluation_timestamp),
     }
+
+
+def storage_eval_to_triage_response(
+    patient_doc: Mapping[str, Any],
+    eval_doc: Mapping[str, Any],
+) -> TriageEvaluationResponse:
+    """Reconstruct a `TriageEvaluationResponse` from a stored evaluation document.
+
+    When `vital_snapshot` is present, deterministically re-evaluates it using the
+    existing triage engine so warning details match the exact stored snapshot while
+    preserving the original `evaluated_at` timestamp.
+    """
+    evaluated_dt = normalize_utc_timestamp(eval_doc.get("evaluated_at")) or datetime.now(
+        timezone.utc
+    )
+    vital_snapshot = eval_doc.get("vital_snapshot")
+    if isinstance(vital_snapshot, Mapping) and vital_snapshot:
+        triage_input = patient_doc_to_triage_input(patient_doc, vital_snapshot)
+        reconstructed = evaluate_patient(triage_input)
+        return reconstructed.model_copy(update={"evaluation_timestamp": evaluated_dt})
+
+    raw_priority = str(eval_doc.get("suggested_priority") or "").strip().upper()
+    priority = (
+        PriorityIndicator(raw_priority)
+        if raw_priority in PriorityIndicator._value2member_map_
+        else PriorityIndicator.INSUFFICIENT_DATA
+    )
+    reasons = eval_doc.get("evaluation_reasons") or []
+    explanation = str(reasons[0]) if reasons else ""
+    return TriageEvaluationResponse(
+        priority_indicator=priority,
+        triggered_warnings=[],
+        parameter_statuses={
+            param: ParameterStatus.UNKNOWN for param in VITAL_PARAMETER_LABELS
+        },
+        explanation=explanation,
+        missing_information=[],
+        evaluation_timestamp=evaluated_dt,
+        disclaimer=DEMO_DISCLAIMER,
+    )
