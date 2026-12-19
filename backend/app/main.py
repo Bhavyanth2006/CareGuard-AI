@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from .api import triage_router
+from .api import monitoring_router, triage_router
 
 app = FastAPI(
     title="CareGuard AI",
@@ -9,6 +9,7 @@ app = FastAPI(
 )
 
 app.include_router(triage_router)
+app.include_router(monitoring_router)
 
 
 @app.get("/", tags=["General"])
