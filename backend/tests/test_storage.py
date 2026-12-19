@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 import socket
 import threading
 import time
@@ -203,12 +204,16 @@ class InMemoryStorageTests(unittest.TestCase):
         self.assertEqual(saved1["patient_id"], "P002")
         self.assertEqual(saved1["suggested_priority"], "HIGH")
 
+        follow_up_at = (
+            datetime.fromisoformat(saved1["evaluated_at"].replace("Z", "+00:00"))
+            + timedelta(minutes=15)
+        ).isoformat()
         store.store_monitoring_evaluation(
             patient_id="P002",
             suggested_priority="MEDIUM",
             warning_indicators=["spo2"],
             evaluation_reasons=["Follow-up synthetic check"],
-            evaluated_at="2026-12-19T06:00:00Z",
+            evaluated_at=follow_up_at,
         )
         history_newest = store.get_monitoring_history("P002", newest_first=True)
         self.assertEqual(len(history_newest), 2)
