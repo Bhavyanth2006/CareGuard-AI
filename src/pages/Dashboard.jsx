@@ -52,11 +52,11 @@ export default function Dashboard() {
         </Link>
       </div>
 
-      {/* Compact 5-count summary strip */}
-      <div className="stats-strip" role="region" aria-label="Queue summary statistics">
+      {/* 5 summary cards */}
+      <div className="stats-grid" role="region" aria-label="Queue summary statistics">
         <button
           type="button"
-          className={`stat-cell${priorityFilter === 'all' ? ' active' : ''}`}
+          className={`stat-card${priorityFilter === 'all' ? ' active' : ''}`}
           onClick={() => setPriorityFilter('all')}
         >
           <div className="stat-label">Total patients</div>
@@ -65,7 +65,7 @@ export default function Dashboard() {
 
         <button
           type="button"
-          className={`stat-cell${priorityFilter === 'high' ? ' active' : ''}`}
+          className={`stat-card${priorityFilter === 'high' ? ' active' : ''}`}
           onClick={() => setPriorityFilter((prev) => (prev === 'high' ? 'all' : 'high'))}
         >
           <div className="stat-label">High priority</div>
@@ -74,7 +74,7 @@ export default function Dashboard() {
 
         <button
           type="button"
-          className={`stat-cell${priorityFilter === 'medium' ? ' active' : ''}`}
+          className={`stat-card${priorityFilter === 'medium' ? ' active' : ''}`}
           onClick={() => setPriorityFilter((prev) => (prev === 'medium' ? 'all' : 'medium'))}
         >
           <div className="stat-label">Medium priority</div>
@@ -83,7 +83,7 @@ export default function Dashboard() {
 
         <button
           type="button"
-          className={`stat-cell${priorityFilter === 'low' ? ' active' : ''}`}
+          className={`stat-card${priorityFilter === 'low' ? ' active' : ''}`}
           onClick={() => setPriorityFilter((prev) => (prev === 'low' ? 'all' : 'low'))}
         >
           <div className="stat-label">Low priority</div>
@@ -92,7 +92,7 @@ export default function Dashboard() {
 
         <button
           type="button"
-          className={`stat-cell${priorityFilter === 'insufficient' ? ' active' : ''}`}
+          className={`stat-card${priorityFilter === 'insufficient' ? ' active' : ''}`}
           onClick={() =>
             setPriorityFilter((prev) => (prev === 'insufficient' ? 'all' : 'insufficient'))
           }

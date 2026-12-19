@@ -17,6 +17,9 @@ import {
   normalizePatientRecord,
 } from '../utils/patientData'
 import {
+  evaluateCriticalLimits,
+} from '../utils/alertRules'
+import {
   clearAllSmartTriageStorage,
   loadActiveStaff,
   loadAuditHistory,
@@ -106,6 +109,67 @@ export function TriageProvider({ children }) {
 
   const [activeStaff, setActiveStaff] = useState(() => loadActiveStaff())
   const [toasts, setToasts] = useState([])
+  const [alerts, setAlerts] = useState([])
+  const [alertModalOpen, setAlertModalOpen] = useState(false)
+  const [muted, setMuted] = useState(false)
+  const [nowTick, setNowTick] = useState(() => Date.now())
+
+  useEffect(() => {
+    const hasSnoozed = alerts.some((a) => a.snoozedUntil && a.snoozedUntil > Date.now())
+    if (!hasSnoozed) return
+    const timer = window.setInterval(() => setNowTick(Date.now()), 5000)
+    return () => window.clearInterval(timer)
+  }, [alerts])
+
+  const playAlertBeep = useCallback(() => {
+    if (muted) return
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext
+      if (!AudioCtx) return
+      const ctx = new AudioCtx()
+      const playTone = (freq, startOffset, duration) => {
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        osc.type = 'sine'
+        osc.frequency.value = freq
+        gain.gain.setValueAtTime(0.08, ctx.currentTime + startOffset)
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startOffset + duration)
+        osc.connect(gain)
+        gain.connect(ctx.destination)
+        osc.start(ctx.currentTime + startOffset)
+        osc.stop(ctx.currentTime + startOffset + duration)
+      }
+      playTone(660, 0, 0.14)
+      playTone(880, 0.16, 0.18)
+    } catch {
+      // Ignore audio errors if browser blocks autoplay
+    }
+  }, [muted])
+
+  const enqueueAlert = useCallback(
+    (newAlert) => {
+      setAlerts((prev) => {
+        // Avoid duplicating an unacknowledged alert for the same patient with same signature;
+        // if patient got worse again (different signature), replace/update and re-open.
+        const existing = prev.find((a) => a.patientId === newAlert.patientId && !a.acknowledged)
+        if (existing && existing.signature === newAlert.signature) {
+          return prev
+        }
+        const filtered = prev.filter((a) => a.patientId !== newAlert.patientId)
+        const next = [...filtered, newAlert].sort((a, b) => {
+          const rankDiff = getPriorityRank(a.newPriority) - getPriorityRank(b.newPriority)
+          if (rankDiff !== 0) return rankDiff
+          const breachDiff = (b.changes?.length || 0) - (a.changes?.length || 0)
+          if (breachDiff !== 0) return breachDiff
+          return new Date(b.readingTime).getTime() - new Date(a.readingTime).getTime()
+        })
+        return next
+      })
+      setAlertModalOpen(true)
+      playAlertBeep()
+    },
+    [playAlertBeep]
+  )
 
   useEffect(() => {
     savePatients(patients)
@@ -333,6 +397,28 @@ export function TriageProvider({ children }) {
           }
 
           const hasOverride = Boolean(patient.staffOverride)
+          const prevBucket = getDisplayPriorityBucket(patient)
+          const escalatedToHigh = prevBucket !== 'high' && evaluation.priorityBucket === 'high'
+          const breaches = evaluateCriticalLimits(patient.vitals, mergedVitals)
+          const signature = `${evaluation.priorityBucket}|${breaches.map((b) => `${b.key}:${b.latest}`).join(',')}`
+
+          if ((escalatedToHigh || breaches.length > 0) && patient.lastAcknowledgedAlertSig !== signature) {
+            enqueueAlert({
+              id: `ALT-${Date.now().toString().slice(-6)}-${patient.id}`,
+              patientId: patient.id,
+              patientName: patient.name,
+              age: patient.age,
+              complaint: patient.complaint,
+              changes: breaches.map((b) => b.text),
+              previousPriority: prevBucket,
+              newPriority: evaluation.priorityBucket,
+              staffOverridePriority: patient.staffOverride?.priority || null,
+              readingTime: now,
+              signature,
+              acknowledged: false,
+              snoozedUntil: null,
+            })
+          }
 
           // Never silently overwrite a confirmed staff decision!
           return normalizePatientRecord({
@@ -370,7 +456,7 @@ export function TriageProvider({ children }) {
 
       return { evaluation, historyEntry }
     },
-    [patients, pushToast]
+    [patients, pushToast, enqueueAlert]
   )
 
   const applyStaffReview = useCallback(
@@ -438,6 +524,119 @@ export function TriageProvider({ children }) {
     [activeStaff, pushToast]
   )
 
+  const acknowledgeAlert = useCallback(
+    (alertId) => {
+      const target = alerts.find((a) => a.id === alertId)
+      if (!target) return
+      const now = new Date().toISOString()
+      const reviewer = (activeStaff || 'Staff Member').trim()
+
+      setAlerts((prev) => prev.filter((a) => a.id !== alertId))
+      setPatients((prev) =>
+        prev.map((p) =>
+          p.id === target.patientId
+            ? { ...p, lastAcknowledgedAlertSig: target.signature }
+            : p
+        )
+      )
+
+      const auditEntry = {
+        id: `AUD-${Date.now().toString().slice(-6)}`,
+        timestamp: now,
+        patientId: target.patientId,
+        patientName: target.patientName,
+        previousSuggestedPriority: target.previousPriority,
+        newStaffPriority: target.staffOverridePriority || target.newPriority,
+        reason: `Urgent reading alert acknowledged (${target.changes?.join('; ') || 'Priority escalated to High'})`,
+        staffMember: reviewer,
+        actionType: 'Alert Acknowledged',
+      }
+      setAuditHistory((prev) => [auditEntry, ...prev])
+      pushToast({
+        type: 'info',
+        title: `Alert acknowledged (${target.patientId})`,
+        message: `Recorded by ${reviewer} in Audit history.`,
+      })
+    },
+    [alerts, activeStaff, pushToast]
+  )
+
+  const snoozeAlert = useCallback((alertId) => {
+    const until = Date.now() + 5 * 60 * 1000
+    setAlerts((prev) =>
+      prev.map((a) => (a.id === alertId ? { ...a, snoozedUntil: until } : a))
+    )
+    pushToast({
+      type: 'info',
+      title: 'Alert snoozed for 5 minutes',
+      message: 'The alert remains in the header queue until acknowledged.',
+    })
+  }, [pushToast])
+
+  const simulateEmergency = useCallback(() => {
+    const candidates = patients.filter(
+      (p) => getDisplayPriorityBucket(p) !== 'high' && !alerts.some((a) => a.patientId === p.id)
+    )
+    const pool = candidates.length > 0 ? candidates : patients
+    if (pool.length === 0) return
+
+    const target = pool[Math.floor(Math.random() * pool.length)]
+    const now = new Date().toISOString()
+    const prevVitals = { ...target.vitals }
+    const nextVitals = {
+      ...target.vitals,
+      spo2: 87,
+      pulse: 136,
+      systolicBp: 86,
+      temperature: hasValue(target.vitals.temperature) ? target.vitals.temperature : 37.1,
+    }
+
+    const breaches = evaluateCriticalLimits(prevVitals, nextVitals)
+    const prevBucket = getDisplayPriorityBucket(target)
+    const signature = `high|${breaches.map((b) => `${b.key}:${b.latest}`).join(',')}`
+
+    setPatients((prev) =>
+      prev.map((p) => {
+        if (p.id !== target.id) return p
+        return normalizePatientRecord({
+          ...p,
+          vitals: nextVitals,
+          lastUpdated: now,
+          suggestedPriority: 'high',
+          suggestionExplanation: 'Simulated critical reading change — readings need staff review.',
+          needsReassessment: true,
+          readingsHistory: [
+            ...(p.readingsHistory || []),
+            { timestamp: now, ...nextVitals, note: 'Simulated emergency reading' },
+          ].slice(-20),
+        })
+      })
+    )
+
+    enqueueAlert({
+      id: `ALT-${Date.now().toString().slice(-6)}-${target.id}`,
+      patientId: target.id,
+      patientName: target.name,
+      age: target.age,
+      complaint: target.complaint,
+      changes: breaches.map((b) => b.text),
+      previousPriority: prevBucket,
+      newPriority: 'high',
+      staffOverridePriority: target.staffOverride?.priority || null,
+      readingTime: now,
+      signature,
+      acknowledged: false,
+      snoozedUntil: null,
+    })
+  }, [patients, alerts, enqueueAlert])
+
+  const activeAlerts = useMemo(
+    () => alerts.filter((a) => !a.acknowledged && (!a.snoozedUntil || a.snoozedUntil <= nowTick)),
+    [alerts, nowTick]
+  )
+
+  const unacknowledgedAlertsCount = alerts.filter((a) => !a.acknowledged).length
+
   const resetAllData = useCallback(() => {
     clearAllSmartTriageStorage()
     const fresh = generateDemoPatients().map((p) =>
@@ -449,6 +648,8 @@ export function TriageProvider({ children }) {
     const freshAudit = generateInitialAuditHistory(fresh)
     setPatients(fresh)
     setAuditHistory(freshAudit)
+    setAlerts([])
+    setAlertModalOpen(false)
     pushToast({
       type: 'info',
       title: 'Local data reset',
@@ -519,6 +720,16 @@ export function TriageProvider({ children }) {
     submitMonitoringReading,
     applyStaffReview,
     resetAllData,
+    alerts,
+    activeAlerts,
+    unacknowledgedAlertsCount,
+    alertModalOpen,
+    setAlertModalOpen,
+    acknowledgeAlert,
+    snoozeAlert,
+    simulateEmergency,
+    muted,
+    toggleMute: () => setMuted((v) => !v),
   }
 
   return <TriageContext.Provider value={value}>{children}</TriageContext.Provider>

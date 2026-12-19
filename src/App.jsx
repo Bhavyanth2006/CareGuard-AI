@@ -5,6 +5,7 @@ import Header from './components/Header'
 import Sidebar from './components/Sidebar'
 import ToastContainer from './components/Toast'
 import Modal from './components/Modal'
+import EmergencyAlertModal from './components/EmergencyAlertModal'
 import Dashboard from './pages/Dashboard'
 import PatientDetails from './pages/PatientDetails'
 import Registration from './pages/Registration'
@@ -21,6 +22,16 @@ function AppShell() {
     toasts,
     dismissToast,
     resetAllData,
+    alerts,
+    activeAlerts,
+    unacknowledgedAlertsCount,
+    alertModalOpen,
+    setAlertModalOpen,
+    acknowledgeAlert,
+    snoozeAlert,
+    simulateEmergency,
+    muted,
+    toggleMute,
   } = useTriage()
 
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -31,19 +42,39 @@ function AppShell() {
     setResetModalOpen(false)
   }
 
+  const modalAlerts = activeAlerts.length > 0 ? activeAlerts : alerts.filter((a) => !a.acknowledged)
+
   return (
     <div className="app-shell">
       <Header
         onMenuClick={() => setSidebarOpen((v) => !v)}
         activeStaff={activeStaff}
         onChangeStaff={setActiveStaff}
+        alertCount={unacknowledgedAlertsCount}
+        onOpenAlerts={() => setAlertModalOpen(true)}
+        muted={muted}
+        onToggleMute={toggleMute}
       />
+
+      {unacknowledgedAlertsCount > 0 && (
+        <button
+          type="button"
+          className="alert-banner"
+          onClick={() => setAlertModalOpen(true)}
+        >
+          <span>
+            Urgent attention needed: {unacknowledgedAlertsCount} unacknowledged reading alert{unacknowledgedAlertsCount > 1 ? 's' : ''} — readings need staff review.
+          </span>
+          <span className="alert-banner-action">Open alert queue</span>
+        </button>
+      )}
 
       <div className="app-body">
         <Sidebar
           isOpen={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
           reassessmentCount={stats.reassessmentCount}
+          onSimulateEmergency={simulateEmergency}
           onResetDemo={() => setResetModalOpen(true)}
         />
 
@@ -68,6 +99,19 @@ function AppShell() {
         </div>
       </div>
 
+      <EmergencyAlertModal
+        alerts={modalAlerts}
+        isOpen={alertModalOpen && modalAlerts.length > 0}
+        onClose={() => setAlertModalOpen(false)}
+        onAcknowledge={acknowledgeAlert}
+        onSnooze={(id) => {
+          snoozeAlert(id)
+          if (activeAlerts.length <= 1) {
+            setAlertModalOpen(false)
+          }
+        }}
+      />
+
       <Modal
         isOpen={resetModalOpen}
         onClose={() => setResetModalOpen(false)}
@@ -84,7 +128,7 @@ function AppShell() {
               Cancel
             </button>
             <button type="button" className="btn btn-danger" onClick={handleResetConfirm}>
-              Reset Data
+              Reset data
             </button>
           </>
         }

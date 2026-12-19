@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { Volume2, VolumeX } from 'lucide-react'
 import { DEMO_STAFF_MEMBERS } from '../data/mockPatients'
 
 function formatShortStaff(full) {
@@ -6,7 +7,15 @@ function formatShortStaff(full) {
   return idx > 0 ? full.slice(0, idx).trim() : full
 }
 
-export default function Header({ onMenuClick, activeStaff, onChangeStaff }) {
+export default function Header({
+  onMenuClick,
+  activeStaff,
+  onChangeStaff,
+  alertCount = 0,
+  onOpenAlerts,
+  muted = false,
+  onToggleMute,
+}) {
   const [now, setNow] = useState(new Date())
 
   useEffect(() => {
@@ -38,15 +47,40 @@ export default function Header({ onMenuClick, activeStaff, onChangeStaff }) {
         <span className="header-brand">CareGuard AI</span>
         <span className="header-divider" aria-hidden="true" />
         <span className="header-subtitle">
-          Emergency Triage and Dynamic Patient Monitoring System
+          Emergency Department Triage
         </span>
       </div>
 
       <div className="header-right">
+        {alertCount > 0 && (
+          <button
+            type="button"
+            className="header-alert-btn"
+            onClick={onOpenAlerts}
+            title="View unacknowledged urgent alerts"
+          >
+            <span>Urgent alerts</span>
+            <span>({alertCount})</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          className="header-mute-btn"
+          onClick={onToggleMute}
+          aria-label={muted ? 'Unmute alert sound' : 'Mute alert sound'}
+          title={muted ? 'Alert beep muted' : 'Alert beep enabled'}
+        >
+          {muted ? <VolumeX size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
+          <span>{muted ? 'Muted' : 'Sound'}</span>
+        </button>
+
         <span className="header-clock">
           {dateLabel} &nbsp;{timeLabel}
         </span>
+
         <span className="header-divider" aria-hidden="true" />
+
         <label htmlFor="header-staff" className="sr-only">
           Active staff member
         </label>
