@@ -16,6 +16,7 @@ export default function PatientTable({ patients, emptyMessage = 'No patients mat
           <tr>
             <th scope="col">Priority</th>
             <th scope="col">Patient ID</th>
+            <th scope="col">Name</th>
             <th scope="col">Age</th>
             <th scope="col">Chief complaint</th>
             <th scope="col">Waiting</th>
@@ -40,6 +41,17 @@ export default function PatientTable({ patients, emptyMessage = 'No patients mat
                 </td>
                 <td className="mono cell-nowrap patient-id-tag">
                   {patient.id}
+                </td>
+                <td className="cell-nowrap">
+                  <Link
+                    to={`/patients/${patient.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="link-btn"
+                    title="Open all patient information in a new tab"
+                  >
+                    {hasValue(patient.name) ? patient.name : 'Not recorded'}
+                  </Link>
                 </td>
                 <td className="tabular cell-nowrap">
                   {hasValue(patient.age) ? patient.age : <span className="text-missing">Not recorded</span>}

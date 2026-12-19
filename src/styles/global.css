@@ -1,42 +1,42 @@
 /* CareGuard AI — Global Clinical Information System Stylesheet */
 
 :root {
-  --bg-main: #F4F5F6;
+  --bg-main: #F2F5F7;
   --bg-content: #FFFFFF;
-  --bg-subtle: #F8F9FA;
-  --bg-hover: #F0F2F4;
-  --bg-selected: #EBF0F4;
+  --bg-subtle: #F7F9FA;
+  --bg-hover: #EDF2F5;
+  --bg-selected: #E4EEF2;
 
-  --nav-bg: #263B4A;
-  --nav-border: #1D2E3A;
-  --primary-action: #365C73;
-  --primary-action-hover: #2B4A5D;
+  --nav-bg: #174352;
+  --nav-border: #10313C;
+  --primary-action: #1F5E73;
+  --primary-action-hover: #174A5B;
 
-  --text-primary: #303942;
-  --text-secondary: #697580;
+  --text-primary: #22303A;
+  --text-secondary: #5D6D79;
 
-  --border-color: #D9DEE2;
-  --border-strong: #C2C9D0;
+  --border-color: #D4DEE4;
+  --border-strong: #B9C7D0;
 
-  --priority-high: #B43B3B;
-  --priority-high-bg: #FDF4F4;
-  --priority-high-border: #E5C2C2;
+  --priority-high: #B83333;
+  --priority-high-bg: #FDF2F2;
+  --priority-high-border: #E8C0C0;
 
-  --priority-medium: #A36B22;
-  --priority-medium-bg: #FCF7F0;
-  --priority-medium-border: #E5D2B5;
+  --priority-medium: #A8681C;
+  --priority-medium-bg: #FCF6EC;
+  --priority-medium-border: #E6CFAF;
 
-  --priority-low: #347653;
-  --priority-low-bg: #F2F8F5;
-  --priority-low-border: #BDD8C9;
+  --priority-low: #2B7550;
+  --priority-low-bg: #F0F8F4;
+  --priority-low-border: #B9DAC8;
 
-  --priority-insufficient: #747D85;
-  --priority-insufficient-bg: #F3F4F6;
-  --priority-insufficient-border: #D2D6DC;
+  --priority-insufficient: #6B7782;
+  --priority-insufficient-bg: #F2F4F6;
+  --priority-insufficient-border: #CFD6DC;
 
   --radius: 7px;
   --radius-sm: 6px;
-  --shadow-card: 0 1px 3px rgba(38, 59, 74, 0.06);
+  --shadow-card: 0 1px 3px rgba(23, 67, 82, 0.07);
   --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
 }
 
@@ -799,6 +799,38 @@ fieldset {
   text-align: center;
   font-size: 13px;
   color: var(--text-secondary);
+}
+
+/* Detail Tabs */
+.detail-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--border-color);
+  margin-bottom: 14px;
+}
+
+.detail-tab {
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 8px 14px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.detail-tab:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.detail-tab.active {
+  color: var(--nav-bg);
+  border-bottom-color: var(--nav-bg);
+  font-weight: 600;
 }
 
 /* Modal */
